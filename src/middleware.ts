@@ -14,6 +14,10 @@ function isStaticAsset(pathname: string): boolean {
   return (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
+    pathname === "/apple-icon" ||
+    pathname.startsWith("/apple-icon?") ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
     /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$/i.test(pathname)
   );
 }
