@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+.next-verify/
+out/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Environment variables
+.env
+.env*.local
+.oni-preview-db.json
+
+# macOS & logs
+.DS_Store
+*.log
+npm-debug.log*
+
+# Reference images in workspace
+WhatsApp Image *.jpeg
