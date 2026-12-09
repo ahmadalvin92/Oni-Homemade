@@ -38,6 +38,7 @@ export function InvoiceView({
   const [order, setOrder] = useState<OrderWithItems>(initialOrder);
   const [showCustomize, setShowCustomize] = useState(false);
   const [showOrderMeta, setShowOrderMeta] = useState(false);
+  const [showPaymentBadge, setShowPaymentBadge] = useState(true);
   const [paymentTerms, setPaymentTerms] = useState<string>(
     BRAND.defaultPaymentTerms
   );
@@ -67,7 +68,13 @@ export function InvoiceView({
         .replace(/[^a-zA-Z0-9-_ ]/g, "")
         .trim()
         .replace(/\s+/g, "-");
-      link.download = `${order.invoice_number}-${safeName || "OniHomemade"}.png`;
+      const statusSuffix =
+        order.payment_status === "LUNAS"
+          ? "-LUNAS"
+          : order.payment_status === "DP_50"
+            ? "-DP50"
+            : "";
+      link.download = `${order.invoice_number}-${safeName || "OniHomemade"}${statusSuffix}.png`;
       link.href = dataUrl;
       link.click();
       showToast("Invoice PNG berhasil diunduh!");
@@ -109,6 +116,14 @@ export function InvoiceView({
   }
 
   const dp50 = Math.round(order.total_amount * 0.5);
+  const remainingAmount = Math.max(0, order.total_amount - dp50);
+  const paymentNoteForWa =
+    order.payment_status === "LUNAS"
+      ? `✅ *STATUS PEMBAYARAN: LUNAS*\nTerima kasih sudah melunasi pesanan ini ya Kak!`
+      : order.payment_status === "DP_50"
+        ? `✅ *DP 50% DITERIMA:* ${formatInvoiceRupiah(dp50)}\n*SISA PELUNASAN (H-2):* ${formatInvoiceRupiah(remainingAmount)}\n${bankInfo}`
+        : `(DP 50%: ${formatInvoiceRupiah(dp50)})\n\n${paymentTerms}\n${bankInfo}`;
+
   const waInvoiceMessage = `Halo Kak ${order.customer_name} 🌸
 Berikut rincian Invoice pesanan *Oni Homemade* (${order.invoice_number}):
 
@@ -116,10 +131,7 @@ Berikut rincian Invoice pesanan *Oni Homemade* (${order.invoice_number}):
 ${order.order_items.map((item) => `• ${item.quantity}x ${item.description} = ${formatInvoiceRupiah(item.line_total)}`).join("\n")}
 ${order.delivery_fee > 0 ? `• Ongkos Kirim${order.delivery_area ? ` (${order.delivery_area})` : ""}: ${formatInvoiceRupiah(order.delivery_fee)}\n` : ""}
 *TOTAL TAGIHAN: ${formatInvoiceRupiah(order.total_amount)}*
-(DP 50%: ${formatInvoiceRupiah(dp50)})
-
-${paymentTerms}
-${bankInfo}
+${paymentNoteForWa}
 
 Terima kasih ya Kak! 🥰🍽️`;
 
@@ -246,7 +258,17 @@ Terima kasih ya Kak! 🥰🍽️`;
 
         {/* Collapsible Invoice Customization Panel */}
         {showCustomize && (
-          <div className="mt-4 grid gap-4 border-t border-[#E5DED4] pt-4 sm:grid-cols-3">
+          <div className="mt-4 grid gap-4 border-t border-[#E5DED4] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="flex items-center gap-2.5 text-xs font-semibold text-[#1F1A17]">
+              <input
+                type="checkbox"
+                checked={showPaymentBadge}
+                onChange={(e) => setShowPaymentBadge(e.target.checked)}
+                className="h-4 w-4 rounded border-[#D6CBC0] accent-[#7B1E26]"
+              />
+              Tampilkan Stempel & Rincian Status Bayar (DP 50% / LUNAS)
+            </label>
+
             <label className="flex items-center gap-2.5 text-xs font-semibold text-[#1F1A17]">
               <input
                 type="checkbox"
@@ -293,7 +315,12 @@ Terima kasih ya Kak! 🥰🍽️`;
           <InvoiceSheet
             id="invoice-print-area"
             order={order}
-            options={{ showOrderMeta, paymentTerms, bankInfo }}
+            options={{
+              showOrderMeta,
+              showPaymentBadge,
+              paymentTerms,
+              bankInfo,
+            }}
           />
         </div>
       </div>
@@ -306,7 +333,12 @@ Terima kasih ya Kak! 🥰🍽️`;
         <InvoiceSheet
           sheetRef={exportRef}
           order={order}
-          options={{ showOrderMeta, paymentTerms, bankInfo }}
+          options={{
+            showOrderMeta,
+            showPaymentBadge,
+            paymentTerms,
+            bankInfo,
+          }}
         />
       </div>
     </div>

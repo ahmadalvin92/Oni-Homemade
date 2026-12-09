@@ -5,6 +5,7 @@ import type { OrderWithItems } from "@/types/database";
 
 export interface InvoiceSheetOptions {
   showOrderMeta?: boolean;
+  showPaymentBadge?: boolean;
   paymentTerms?: string;
   bankInfo?: string;
 }
@@ -22,6 +23,7 @@ export function InvoiceSheet({
 }) {
   const {
     showOrderMeta = false,
+    showPaymentBadge = true,
     paymentTerms = BRAND.defaultPaymentTerms,
     bankInfo = BRAND.defaultBankInfo,
   } = options;
@@ -30,6 +32,12 @@ export function InvoiceSheet({
   const deliveryAreaText = order.delivery_area?.trim()
     ? `(To ${order.delivery_area.trim()})`
     : "";
+
+  const isLunas = showPaymentBadge && order.payment_status === "LUNAS";
+  const isDp50 = showPaymentBadge && order.payment_status === "DP_50";
+  const dp50Amount = Math.round(Number(order.total_amount || 0) * 0.5);
+  const remainingAmount = Math.max(0, Number(order.total_amount || 0) - dp50Amount);
+  const usesDefaultTerms = paymentTerms.trim() === BRAND.defaultPaymentTerms;
 
   return (
     <div
@@ -43,7 +51,7 @@ export function InvoiceSheet({
         fontFamily: "var(--font-invoice), 'Open Sans', Arial, sans-serif",
       }}
     >
-      {/* Header Row: INVOICE on Left, ONI Homemade on Right */}
+      {/* Header Row: INVOICE on Left, Stamp (if DP/LUNAS) in Center, ONI Homemade on Right */}
       <div
         style={{
           display: "flex",
@@ -54,15 +62,101 @@ export function InvoiceSheet({
       >
         <div
           style={{
-            fontSize: "26px",
-            fontWeight: 800,
-            letterSpacing: "0.02em",
-            lineHeight: 1,
-            color: "#0A0A0A",
+            display: "flex",
+            alignItems: "center",
+            gap: "20px",
             paddingBottom: "4px",
           }}
         >
-          INVOICE
+          <div
+            style={{
+              fontSize: "26px",
+              fontWeight: 800,
+              letterSpacing: "0.02em",
+              lineHeight: 1,
+              color: "#0A0A0A",
+            }}
+          >
+            INVOICE
+          </div>
+
+          {isLunas && (
+            <div
+              style={{
+                border: "2.5px solid #15803D",
+                outline: "1px solid #15803D",
+                outlineOffset: "2px",
+                backgroundColor: "#F0FDF4",
+                color: "#15803D",
+                padding: "4px 14px",
+                borderRadius: "6px",
+                transform: "rotate(-3.5deg)",
+                display: "inline-flex",
+                flexDirection: "column",
+                alignItems: "center",
+                lineHeight: 1.05,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "16px",
+                  fontWeight: 800,
+                  letterSpacing: "0.12em",
+                }}
+              >
+                LUNAS
+              </span>
+              <span
+                style={{
+                  fontSize: "8.5px",
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  marginTop: "1px",
+                }}
+              >
+                PAID IN FULL
+              </span>
+            </div>
+          )}
+
+          {isDp50 && (
+            <div
+              style={{
+                border: "2.5px solid #B45309",
+                outline: "1px solid #B45309",
+                outlineOffset: "2px",
+                backgroundColor: "#FFFBEB",
+                color: "#B45309",
+                padding: "4px 14px",
+                borderRadius: "6px",
+                transform: "rotate(-2.5deg)",
+                display: "inline-flex",
+                flexDirection: "column",
+                alignItems: "center",
+                lineHeight: 1.05,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "16px",
+                  fontWeight: 800,
+                  letterSpacing: "0.08em",
+                }}
+              >
+                DP 50%
+              </span>
+              <span
+                style={{
+                  fontSize: "8.5px",
+                  fontWeight: 700,
+                  letterSpacing: "0.12em",
+                  marginTop: "1px",
+                }}
+              >
+                PARTIALLY PAID
+              </span>
+            </div>
+          )}
         </div>
 
         <div
@@ -356,6 +450,141 @@ export function InvoiceSheet({
               {formatInvoiceRupiah(order.total_amount)}
             </td>
           </tr>
+
+          {/* DP 50% Breakdown Rows */}
+          {isDp50 && (
+            <>
+              <tr style={{ backgroundColor: "#F9FAFB" }}>
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "13px 24px",
+                    textAlign: "center",
+                    verticalAlign: "middle",
+                    fontWeight: 600,
+                    fontSize: "14px",
+                    color: "#15803D",
+                  }}
+                >
+                  DP 50% (Paid)
+                </td>
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "13px 12px",
+                  }}
+                />
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "13px 12px",
+                  }}
+                />
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "13px 12px",
+                    textAlign: "center",
+                    verticalAlign: "middle",
+                    whiteSpace: "nowrap",
+                    fontWeight: 600,
+                    fontSize: "14px",
+                    color: "#15803D",
+                  }}
+                >
+                  - {formatInvoiceRupiah(dp50Amount)}
+                </td>
+              </tr>
+              <tr style={{ backgroundColor: "#FFFBEB" }}>
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "14px 24px",
+                    textAlign: "center",
+                    verticalAlign: "middle",
+                    fontWeight: 700,
+                    fontSize: "14.5px",
+                    color: "#B45309",
+                    letterSpacing: "0.02em",
+                  }}
+                >
+                  SISA PELUNASAN
+                </td>
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "14px 12px",
+                  }}
+                />
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "14px 12px",
+                  }}
+                />
+                <td
+                  style={{
+                    border: "2px solid #111111",
+                    padding: "14px 12px",
+                    textAlign: "center",
+                    verticalAlign: "middle",
+                    whiteSpace: "nowrap",
+                    fontWeight: 700,
+                    fontSize: "14.5px",
+                    color: "#B45309",
+                  }}
+                >
+                  {formatInvoiceRupiah(remainingAmount)}
+                </td>
+              </tr>
+            </>
+          )}
+
+          {/* LUNAS Payment Confirmation Row */}
+          {isLunas && (
+            <tr style={{ backgroundColor: "#F0FDF4" }}>
+              <td
+                style={{
+                  border: "2px solid #111111",
+                  padding: "14px 24px",
+                  textAlign: "center",
+                  verticalAlign: "middle",
+                  fontWeight: 700,
+                  fontSize: "14px",
+                  color: "#15803D",
+                  letterSpacing: "0.02em",
+                }}
+              >
+                STATUS PEMBAYARAN
+              </td>
+              <td
+                style={{
+                  border: "2px solid #111111",
+                  padding: "14px 12px",
+                }}
+              />
+              <td
+                style={{
+                  border: "2px solid #111111",
+                  padding: "14px 12px",
+                }}
+              />
+              <td
+                style={{
+                  border: "2px solid #111111",
+                  padding: "14px 12px",
+                  textAlign: "center",
+                  verticalAlign: "middle",
+                  whiteSpace: "nowrap",
+                  fontWeight: 800,
+                  fontSize: "14px",
+                  color: "#15803D",
+                }}
+              >
+                LUNAS (PAID)
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
 
@@ -365,32 +594,85 @@ export function InvoiceSheet({
           display: "flex",
           alignItems: "flex-end",
           justifyContent: "space-between",
-          marginTop: "46px",
+          marginTop: "42px",
           gap: "24px",
         }}
       >
         <div style={{ maxWidth: "560px", lineHeight: 1.55 }}>
-          <p
-            style={{
-              margin: 0,
-              fontSize: "15.5px",
-              fontWeight: 700,
-              fontStyle: "italic",
-              color: "#111111",
-            }}
-          >
-            {paymentTerms}
-          </p>
-          <p
-            style={{
-              margin: "4px 0 0 0",
-              fontSize: "15.5px",
-              fontWeight: 700,
-              color: "#111111",
-            }}
-          >
-            {bankInfo}
-          </p>
+          {isLunas && usesDefaultTerms ? (
+            <>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: "15.5px",
+                  fontWeight: 700,
+                  fontStyle: "italic",
+                  color: "#15803D",
+                }}
+              >
+                ✓ Pembayaran telah diterima LUNAS — Terima kasih!
+              </p>
+              <p
+                style={{
+                  margin: "4px 0 0 0",
+                  fontSize: "13.5px",
+                  fontWeight: 600,
+                  color: "#555555",
+                }}
+              >
+                {bankInfo}
+              </p>
+            </>
+          ) : isDp50 && usesDefaultTerms ? (
+            <>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: "15.5px",
+                  fontWeight: 700,
+                  fontStyle: "italic",
+                  color: "#B45309",
+                }}
+              >
+                DP 50% telah diterima — Pelunasan sisa{" "}
+                {formatInvoiceRupiah(remainingAmount)} maksimal H-2
+              </p>
+              <p
+                style={{
+                  margin: "4px 0 0 0",
+                  fontSize: "15.5px",
+                  fontWeight: 700,
+                  color: "#111111",
+                }}
+              >
+                {bankInfo}
+              </p>
+            </>
+          ) : (
+            <>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: "15.5px",
+                  fontWeight: 700,
+                  fontStyle: "italic",
+                  color: "#111111",
+                }}
+              >
+                {paymentTerms}
+              </p>
+              <p
+                style={{
+                  margin: "4px 0 0 0",
+                  fontSize: "15.5px",
+                  fontWeight: 700,
+                  color: "#111111",
+                }}
+              >
+                {bankInfo}
+              </p>
+            </>
+          )}
         </div>
 
         <div
