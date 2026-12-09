@@ -7,9 +7,37 @@ export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 hari
 
 const VALID_ROLES = new Set<UserRole>(["SUPER_ADMIN", "ADMIN", "STAFF"]);
 
+function isPlaceholderSecret(value: string): boolean {
+  return /ganti-dengan|placeholder|your-/i.test(value);
+}
+
+function resolveJwtSecret(): string | null {
+  const preferredCandidates = [
+    process.env.JWT_SECRET,
+    process.env.SUPABASE_JWT_SECRET,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.SUPABASE_SECRET_KEY,
+  ];
+
+  for (const raw of preferredCandidates) {
+    const trimmed = raw?.trim();
+    if (trimmed && trimmed.length >= 16 && !isPlaceholderSecret(trimmed)) {
+      return trimmed;
+    }
+  }
+
+  // Fallback for local dev placeholder in .env.local
+  const fallback = process.env.JWT_SECRET?.trim();
+  if (fallback && fallback.length >= 16) {
+    return fallback;
+  }
+
+  return null;
+}
+
 function getJwtSecretBytes(): Uint8Array {
-  const secret = process.env.JWT_SECRET?.trim();
-  if (!secret || secret.length < 16) {
+  const secret = resolveJwtSecret();
+  if (!secret) {
     throw new Error(
       "JWT_SECRET belum diatur atau terlalu pendek (minimal 16 karakter)."
     );
@@ -36,8 +64,8 @@ export async function verifySessionToken(
 ): Promise<SessionPayload | null> {
   if (!token) return null;
   try {
-    const secret = process.env.JWT_SECRET?.trim();
-    if (!secret || secret.length < 16) return null;
+    const secret = resolveJwtSecret();
+    if (!secret) return null;
     const secretKey = new TextEncoder().encode(secret);
     const { payload } = await jwtVerify(token, secretKey, {
       algorithms: ["HS256"],

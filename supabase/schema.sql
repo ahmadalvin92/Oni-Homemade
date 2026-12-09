@@ -152,6 +152,9 @@ revoke all on table public.menus from anon, authenticated;
 revoke all on table public.orders from anon, authenticated;
 revoke all on table public.order_items from anon, authenticated;
 
+grant all on table public.users, public.menus, public.orders, public.order_items to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 -- =============================================================================
 -- 8. Seed Data Akun Default SUPER_ADMIN
 --    Username : michael
