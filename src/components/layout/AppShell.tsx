@@ -27,11 +27,9 @@ interface NavItem {
 
 export function AppShell({
   user,
-  isLocalPreview = false,
   children,
 }: {
   user: SafeUser;
-  isLocalPreview?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -234,11 +232,6 @@ export function AppShell({
         )}
 
         <main className="print-reset-layout flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-          {isLocalPreview && (
-            <div className="no-print mb-4 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2 text-xs text-amber-900">
-              <span className="font-bold">Mode Preview Lokal:</span> Data tersimpan sementara di komputer ini (`.oni-preview-db.json`). Isi kredensial Supabase di `.env.local` kapan saja untuk beralih ke database Supabase.
-            </div>
-          )}
           {children}
         </main>
       </div>

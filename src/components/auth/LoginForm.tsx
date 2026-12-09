@@ -7,11 +7,7 @@ import { ArrowLeft, Eye, EyeOff, Lock, LogIn, User } from "lucide-react";
 import { BRAND } from "@/lib/constants";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 
-export function LoginForm({
-  isLocalPreview = false,
-}: {
-  isLocalPreview?: boolean;
-}) {
+export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/admin";
@@ -70,18 +66,7 @@ export function LoginForm({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-        {isLocalPreview && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900">
-            <p className="font-bold">Mode Preview Lokal Aktif</p>
-            <p className="mt-0.5 leading-relaxed">
-              Supabase belum dihubungkan — data tersimpan lokal sementara. Login cepat:{" "}
-              <span className="font-mono font-semibold">michael</span> /{" "}
-              <span className="font-mono font-semibold">michael.piot3</span>
-            </p>
-          </div>
-        )}
-
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
             {error}

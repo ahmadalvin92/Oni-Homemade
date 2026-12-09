@@ -1,7 +1,6 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-server";
-import { isLocalPreviewMode } from "@/lib/supabase";
 import { AppShell } from "@/components/layout/AppShell";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +15,5 @@ export default async function AdminLayout({
     redirect("/login?next=/admin");
   }
 
-  return (
-    <AppShell user={user} isLocalPreview={isLocalPreviewMode()}>
-      {children}
-    </AppShell>
-  );
+  return <AppShell user={user}>{children}</AppShell>;
 }

@@ -1,12 +1,7 @@
 import React, { Suspense } from "react";
 import { LoginForm } from "@/components/auth/LoginForm";
-import { isLocalPreviewMode } from "@/lib/supabase";
-
-export const dynamic = "force-dynamic";
 
 export default function LoginPage() {
-  const localPreview = isLocalPreviewMode();
-
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#FAF8F5] px-4 py-10">
       {/* Warm subtle culinary decorative background */}
@@ -17,7 +12,7 @@ export default function LoginPage() {
             <div className="h-96 w-full animate-pulse rounded-2xl border border-[#E5DED4] bg-white" />
           }
         >
-          <LoginForm isLocalPreview={localPreview} />
+          <LoginForm />
         </Suspense>
       </div>
     </div>

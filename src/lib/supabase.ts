@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { createLocalPreviewClient } from "./local-preview-db";
 
 function isPlaceholderValue(value: string | undefined): boolean {
   if (!value) return true;
@@ -42,33 +41,25 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(resolveSupabaseUrl() && resolveSupabaseKey());
 }
 
-export function isLocalPreviewMode(): boolean {
-  return !isSupabaseConfigured() && process.env.NODE_ENV !== "production";
-}
-
 export function isDatabaseReady(): boolean {
-  return isSupabaseConfigured() || isLocalPreviewMode();
+  return isSupabaseConfigured();
 }
 
 export function getSupabaseAdmin(): SupabaseClient {
   const url = resolveSupabaseUrl();
   const key = resolveSupabaseKey();
 
-  if (url && key) {
-    return createClient(url, key, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
-    });
+  if (!url || !key) {
+    throw new Error(
+      "Konfigurasi Supabase belum lengkap. Pastikan NEXT_PUBLIC_SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY sudah diisi."
+    );
   }
 
-  if (isLocalPreviewMode()) {
-    return createLocalPreviewClient() as unknown as SupabaseClient;
-  }
-
-  throw new Error(
-    "Konfigurasi Supabase belum lengkap. Pastikan NEXT_PUBLIC_SUPABASE_URL / SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY sudah diisi."
-  );
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
 }
