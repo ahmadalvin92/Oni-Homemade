@@ -555,7 +555,7 @@ export function OrderForm({
                   type="date"
                   value={orderDate}
                   onChange={(e) => setOrderDate(e.target.value)}
-                  className="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-2 text-sm focus:border-[#7B1E26] focus:bg-white focus:outline-none"
+                  className="w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-2 text-sm focus:border-[#7B1E26] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -575,7 +575,7 @@ export function OrderForm({
                     setDeliveryDate(e.target.value);
                     clearFieldError("delivery_date");
                   }}
-                  className={`w-full rounded-xl border px-3 py-2 text-sm focus:bg-white focus:outline-none ${
+                  className={`w-full min-w-0 max-w-full appearance-none rounded-xl border px-3 py-2 text-sm focus:bg-white focus:outline-none ${
                     fieldErrors.delivery_date
                       ? "border-red-400 bg-red-50/40 focus:border-red-500"
                       : "border-[#E5DED4] bg-[#FAF8F5] focus:border-[#7B1E26]"

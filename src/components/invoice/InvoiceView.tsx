@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toPng } from "html-to-image";
 import {
@@ -48,6 +48,44 @@ export function InvoiceView({
 
   // Hidden unscaled 900px capture node so PNG downloads are always crisp 2250px wide even on mobile screens
   const exportRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scale visible preview on narrow mobile/tablet screens so the whole invoice fits without clipping
+  const previewWrapperRef = useRef<HTMLDivElement>(null);
+  const visibleSheetRef = useRef<HTMLDivElement>(null);
+  const [previewScale, setPreviewScale] = useState(1);
+  const [sheetHeight, setSheetHeight] = useState(620);
+
+  useEffect(() => {
+    const wrapperEl = previewWrapperRef.current;
+    const sheetEl = visibleSheetRef.current;
+    if (!wrapperEl) return;
+
+    function measure() {
+      if (!wrapperEl) return;
+      const styles = window.getComputedStyle(wrapperEl);
+      const padX =
+        (parseFloat(styles.paddingLeft) || 0) +
+        (parseFloat(styles.paddingRight) || 0);
+      const availableWidth = Math.max(260, wrapperEl.clientWidth - padX);
+      const nextScale = Math.min(1, availableWidth / 900);
+      setPreviewScale(nextScale);
+      if (sheetEl) {
+        const h = sheetEl.offsetHeight;
+        if (h > 0) setSheetHeight(h);
+      }
+    }
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrapperEl);
+    if (sheetEl) ro.observe(sheetEl);
+    window.addEventListener("resize", measure);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [order, showOrderMeta, showPaymentBadge, paymentTerms, bankInfo]);
 
   async function handleDownloadPng() {
     if (!exportRef.current) return;
@@ -306,22 +344,39 @@ Terima kasih ya Kak! 🥰🍽️`;
         )}
       </div>
 
-      {/* Responsive Preview Container on Screen, Full Sheet on Print */}
+      {/* Responsive Auto-Fit Preview Container on Screen, Full Sheet on Print */}
       <div
         id="invoice-print-wrapper"
-        className="overflow-x-auto rounded-2xl border border-[#E5DED4] bg-[#EDE7DD]/60 p-4 sm:p-8"
+        ref={previewWrapperRef}
+        className="overflow-hidden rounded-2xl border border-[#E5DED4] bg-[#EDE7DD]/60 p-3 sm:p-8"
       >
-        <div className="mx-auto w-fit rounded-sm shadow-lg">
-          <InvoiceSheet
-            id="invoice-print-area"
-            order={order}
-            options={{
-              showOrderMeta,
-              showPaymentBadge,
-              paymentTerms,
-              bankInfo,
+        <div
+          className="invoice-scaled-frame mx-auto overflow-hidden rounded-sm shadow-lg"
+          style={{
+            width: `${Math.round(900 * previewScale)}px`,
+            height: `${Math.round(sheetHeight * previewScale)}px`,
+          }}
+        >
+          <div
+            className="invoice-scaled-frame"
+            style={{
+              width: "900px",
+              transform: `scale(${previewScale})`,
+              transformOrigin: "top left",
             }}
-          />
+          >
+            <InvoiceSheet
+              id="invoice-print-area"
+              sheetRef={visibleSheetRef}
+              order={order}
+              options={{
+                showOrderMeta,
+                showPaymentBadge,
+                paymentTerms,
+                bankInfo,
+              }}
+            />
+          </div>
         </div>
       </div>
 

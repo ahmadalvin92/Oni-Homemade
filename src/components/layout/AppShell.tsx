@@ -187,14 +187,14 @@ export function AppShell({
   );
 
   return (
-    <div className="print-reset-layout flex min-h-screen bg-[#FAF8F5]">
+    <div className="print-reset-layout flex min-h-screen overflow-x-clip bg-[#FAF8F5]">
       {/* Desktop Sidebar */}
       <aside className="no-print hidden w-68 shrink-0 lg:block">
         <div className="sticky top-0 h-screen">{SidebarContent}</div>
       </aside>
 
       {/* Mobile Topbar & Drawer */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-[#E5DED4] bg-[#F5EFE4]/95 px-4 py-3 backdrop-blur lg:hidden">
           <Link href="/admin" className="flex items-center gap-2.5">
             <BrandLogo variant="medallion" size="sm" />

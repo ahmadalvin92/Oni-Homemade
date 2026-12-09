@@ -482,21 +482,21 @@ export function OrdersDashboard({ user }: { user: SafeUser }) {
             </select>
           </div>
 
-          <div className="flex items-center gap-2 lg:col-span-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center lg:col-span-4">
             <input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
               aria-label="Tanggal kirim dari"
-              className="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-2 text-xs text-[#1F1A17] focus:border-[#7B1E26] focus:bg-white focus:outline-none"
+              className="w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-2 text-xs text-[#1F1A17] focus:border-[#7B1E26] focus:bg-white focus:outline-none"
             />
-            <span className="text-xs text-[#8C7E75]">s/d</span>
+            <span className="text-center text-xs text-[#8C7E75]">s/d</span>
             <input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
               aria-label="Tanggal kirim sampai"
-              className="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-2 text-xs text-[#1F1A17] focus:border-[#7B1E26] focus:bg-white focus:outline-none"
+              className="w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-2 text-xs text-[#1F1A17] focus:border-[#7B1E26] focus:bg-white focus:outline-none"
             />
           </div>
         </div>

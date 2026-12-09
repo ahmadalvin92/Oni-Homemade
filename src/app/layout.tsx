@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Cormorant_Garamond,
   Great_Vibes,
@@ -36,10 +36,19 @@ const greatVibes = Great_Vibes({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: "Oni Homemade — Sistem Manajemen Pesanan & Invoice",
   description:
     "Aplikasi web sistem manajemen pesanan, invoicing otomatis, dan database pesanan untuk usaha kuliner rumahan Oni Homemade.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

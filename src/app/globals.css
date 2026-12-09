@@ -80,4 +80,10 @@
     box-shadow: none !important;
     border: none !important;
   }
+
+  .invoice-scaled-frame {
+    transform: none !important;
+    width: auto !important;
+    height: auto !important;
+  }
 }

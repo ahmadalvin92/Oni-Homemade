@@ -299,30 +299,31 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1F1A17]">
+    <div className="min-h-screen overflow-x-clip bg-[#FAF8F5] text-[#1F1A17]">
       <ToastContainer toasts={toasts} onDismiss={dismiss} />
 
       {/* Top Sticky Navigation */}
       <header className="sticky top-0 z-30 border-b border-[#E5DED4] bg-[#FAF8F5]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
-            <BrandLogo variant="medallion" size="sm" />
-            <div>
-              <p className="font-brand text-xl font-semibold leading-none text-[#7B1E26]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <BrandLogo variant="medallion" size="sm" className="shrink-0" />
+            <div className="min-w-0">
+              <p className="truncate font-brand text-lg font-semibold leading-none text-[#7B1E26] sm:text-xl">
                 {BRAND.name}
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#6B5F58]">
-                {BRAND.instagram} · {BRAND.whatsapp}
+              <p className="mt-0.5 truncate text-[11px] font-medium text-[#6B5F58]">
+                {BRAND.instagram}
+                <span className="hidden sm:inline"> · {BRAND.whatsapp}</span>
               </p>
             </div>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {totalQty > 0 && !submittedOrder && (
               <button
                 type="button"
                 onClick={scrollToCheckout}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#7B1E26] px-3 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#5C151B]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#7B1E26] px-2.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#5C151B] sm:px-3"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
                 <span>{totalQty} Item</span>
@@ -334,7 +335,7 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
 
             <Link
               href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5DED4] bg-white px-3 py-2 text-xs font-semibold text-[#5C4E46] transition hover:border-[#7B1E26]/35 hover:text-[#7B1E26]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5DED4] bg-white px-2.5 py-2 text-xs font-semibold text-[#5C4E46] transition hover:border-[#7B1E26]/35 hover:text-[#7B1E26] sm:px-3"
             >
               <Lock className="h-3.5 w-3.5" />
               <span>Admin</span>
@@ -482,7 +483,7 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                 <div className="h-[1px] flex-1 bg-[#2F5229]/40" />
               </div>
 
-              <h1 className="mt-4 font-brand text-4xl font-bold tracking-wide text-[#7B1E26] uppercase sm:text-5xl">
+              <h1 className="mt-4 font-brand text-3xl font-bold tracking-wide text-[#7B1E26] uppercase sm:text-5xl">
                 Christmas & Homemade Menu
               </h1>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#5C4E46]">
@@ -580,7 +581,7 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                         return (
                           <div
                             key={categoryName}
-                            className="rounded-[28px] border-2 border-[#2F5229]/75 bg-[#F5EFE4]/75 p-5 shadow-xs sm:px-7 sm:py-6"
+                            className="rounded-[24px] border-2 border-[#2F5229]/75 bg-[#F5EFE4]/75 p-4 shadow-xs sm:rounded-[28px] sm:px-7 sm:py-6"
                           >
                             <div
                               className={`flex flex-col items-center gap-5 sm:items-start ${
@@ -883,7 +884,7 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                             setDeliveryDate(e.target.value);
                             clearFieldError("delivery_date");
                           }}
-                          className={`w-full rounded-xl border px-3 py-2 text-sm focus:bg-white focus:outline-none ${
+                          className={`w-full min-w-0 max-w-full appearance-none rounded-xl border px-3 py-2 text-sm focus:bg-white focus:outline-none ${
                             fieldErrors.delivery_date
                               ? "border-red-400 bg-red-50/40"
                               : "border-[#E5DED4] bg-[#FAF8F5] focus:border-[#7B1E26]"
@@ -1034,8 +1035,29 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
         </div>
       )}
 
+      {/* Sticky Mobile Bottom Cart Bar */}
+      {totalQty > 0 && !submittedOrder && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E5DED4] bg-white/95 px-4 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
+          <button
+            type="button"
+            onClick={scrollToCheckout}
+            className="flex w-full items-center justify-between rounded-xl bg-[#7B1E26] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#5C151B]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4" />
+              {totalQty} Item Dipilih · Isi Form Pesanan
+            </span>
+            <span>{formatRupiah(subtotal)} →</span>
+          </button>
+        </div>
+      )}
+
       {/* Footer */}
-      <footer className="border-t border-[#E5DED4] bg-[#F5EFE4]/60 py-6 text-center text-xs text-[#5C4E46]">
+      <footer
+        className={`border-t border-[#E5DED4] bg-[#F5EFE4]/60 py-6 text-center text-xs text-[#5C4E46] ${
+          totalQty > 0 && !submittedOrder ? "pb-20 lg:pb-6" : ""
+        }`}
+      >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-4 px-4">
           <span className="font-brand text-base font-bold text-[#7B1E26]">
             {BRAND.name}
