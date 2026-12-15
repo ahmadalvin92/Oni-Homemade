@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { DELIVERY_STATUS_OPTIONS } from "@/lib/constants";
 import { formatDateId, toWhatsAppUrl } from "@/lib/format";
+import { parseRecipients } from "@/lib/recipients";
 import type { StaffOrderWithItems } from "@/types/database";
 
 export function DeliverySlipModal({
@@ -83,28 +84,52 @@ export function DeliverySlipModal({
                 <Gift className="h-3 w-3 text-[#7B1E26]" />
                 Penerima
               </p>
-              {order.recipient_name ? (
-                <>
-                  <p className="mt-1 font-semibold text-[#1F1A17]">
-                    {order.recipient_name}
-                  </p>
-                  {order.recipient_phone && (
-                    <a
-                      href={toWhatsAppUrl(order.recipient_phone)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#2F5229] hover:underline"
-                    >
-                      <Phone className="h-3 w-3" />
-                      {order.recipient_phone}
-                    </a>
-                  )}
-                </>
-              ) : (
-                <p className="mt-1 text-xs text-[#6B5F58]">
-                  Sama dengan pemesan
-                </p>
-              )}
+              {(() => {
+                const recList = parseRecipients(
+                  order.recipient_name,
+                  order.recipient_phone
+                );
+                if (recList.length === 0) {
+                  return (
+                    <p className="mt-1 text-xs text-[#6B5F58]">
+                      Sama dengan pemesan
+                    </p>
+                  );
+                }
+                return (
+                  <div className="mt-1 space-y-2">
+                    {recList.map((r, idx) => (
+                      <div key={idx} className="text-xs">
+                        <p className="font-semibold text-[#1F1A17]">
+                          {recList.length > 1 ? `${idx + 1}. ` : ""}
+                          {r.name || "Penerima"}
+                        </p>
+                        {r.phone && (
+                          <a
+                            href={toWhatsAppUrl(r.phone)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-[#2F5229] hover:underline"
+                          >
+                            <Phone className="h-3 w-3" />
+                            {r.phone}
+                          </a>
+                        )}
+                        {r.address && (
+                          <p className="text-[11px] text-[#5C4E46]">
+                            Alamat: {r.address}
+                          </p>
+                        )}
+                        {r.note && (
+                          <p className="text-[11px] italic text-[#7B1E26]">
+                            Ucapan: {r.note}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

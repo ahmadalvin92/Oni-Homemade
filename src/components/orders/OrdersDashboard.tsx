@@ -33,6 +33,7 @@ import {
   getJakartaTodayIso,
   toWhatsAppUrl,
 } from "@/lib/format";
+import { parseRecipients } from "@/lib/recipients";
 import type {
   DashboardSummary,
   DeliveryStatus,
@@ -124,6 +125,14 @@ export function OrdersDashboard({ user }: { user: SafeUser }) {
       loadOrders();
     }, 180);
     return () => clearTimeout(timer);
+  }, [loadOrders]);
+
+  useEffect(() => {
+    const handleNewOrder = () => {
+      loadOrders();
+    };
+    window.addEventListener("oni:new-order", handleNewOrder);
+    return () => window.removeEventListener("oni:new-order", handleNewOrder);
   }, [loadOrders]);
 
   async function handleCopyWaTemplate() {
@@ -616,18 +625,40 @@ export function OrdersDashboard({ user }: { user: SafeUser }) {
                           >
                             {order.customer_phone}
                           </a>
-                          {order.recipient_name && (
-                            <div className="mt-1.5 rounded-lg bg-[#F5EFE4]/80 px-2 py-1 text-[11px] text-[#5C4E46]">
-                              <span className="inline-flex items-center gap-1 font-semibold text-[#7B1E26]">
-                                <Gift className="h-3 w-3" />
-                                Penerima:
-                              </span>{" "}
-                              {order.recipient_name}
-                              {order.recipient_phone
-                                ? ` (${order.recipient_phone})`
-                                : ""}
-                            </div>
-                          )}
+                          {(() => {
+                            const recList = parseRecipients(
+                              order.recipient_name,
+                              order.recipient_phone
+                            );
+                            if (recList.length === 0) return null;
+                            return (
+                              <div className="mt-1.5 space-y-1 rounded-lg bg-[#F5EFE4]/80 px-2 py-1.5 text-[11px] text-[#5C4E46]">
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#7B1E26]">
+                                  <Gift className="h-3 w-3" />
+                                  Penerima ({recList.length}):
+                                </span>
+                                {recList.map((r, i) => (
+                                  <div key={i} className="leading-snug">
+                                    <span className="font-semibold text-[#1F1A17]">
+                                      {recList.length > 1 ? `${i + 1}. ` : ""}
+                                      {r.name || "Penerima"}
+                                    </span>
+                                    {r.phone ? ` (${r.phone})` : ""}
+                                    {r.address ? (
+                                      <span className="block text-[10px] text-[#6B5F58]">
+                                        Alamat: {r.address}
+                                      </span>
+                                    ) : null}
+                                    {r.note ? (
+                                      <span className="block text-[10px] italic text-[#7B1E26]">
+                                        Ucapan: {r.note}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         <td className="min-w-[210px] px-4 py-3.5">
@@ -852,12 +883,31 @@ export function OrdersDashboard({ user }: { user: SafeUser }) {
                         {order.delivery_area ? `[${order.delivery_area}] ` : ""}
                         {order.delivery_address}
                       </p>
-                      {order.recipient_name && (
-                        <p className="mt-1 text-[#7B1E26]">
-                          🎁 Penerima: {order.recipient_name}{" "}
-                          {order.recipient_phone ? `(${order.recipient_phone})` : ""}
-                        </p>
-                      )}
+                      {(() => {
+                        const recList = parseRecipients(
+                          order.recipient_name,
+                          order.recipient_phone
+                        );
+                        if (recList.length === 0) return null;
+                        return (
+                          <div className="mt-1.5 space-y-0.5 text-[#7B1E26]">
+                            <p className="font-semibold">
+                              🎁 Penerima ({recList.length}):
+                            </p>
+                            {recList.map((r, i) => (
+                              <p key={i} className="text-[11px] text-[#5C4E46]">
+                                {recList.length > 1 ? `${i + 1}. ` : ""}
+                                <span className="font-semibold text-[#1F1A17]">
+                                  {r.name}
+                                </span>
+                                {r.phone ? ` (${r.phone})` : ""}
+                                {r.address ? ` · ${r.address}` : ""}
+                                {r.note ? ` · "${r.note}"` : ""}
+                              </p>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {!isStaff && isFullOrder(order) && (

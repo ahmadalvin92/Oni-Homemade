@@ -4,6 +4,8 @@ export type PaymentStatus = "BELUM_BAYAR" | "DP_50" | "LUNAS";
 
 export type DeliveryStatus = "BELUM_DIKIRIM" | "SUDAH_DIKIRIM";
 
+export type { OrderRecipient } from "../lib/recipients.ts";
+
 export interface SafeUser {
   id: number;
   username: string;

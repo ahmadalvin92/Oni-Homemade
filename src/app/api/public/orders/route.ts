@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { generateInvoiceNumber, getJakartaTodayIso } from "@/lib/format";
+import { parseRecipients, serializeRecipients } from "@/lib/recipients";
 import { getSupabaseAdmin, isDatabaseReady } from "@/lib/supabase";
 import { extractDeliveryAreaFromAddress } from "@/lib/wa-parser";
-import type { MenuItem } from "@/types/database";
+import type { MenuItem, OrderRecipient } from "@/types/database";
 
 export async function POST(request: NextRequest) {
   if (!isDatabaseReady()) {
@@ -32,14 +33,23 @@ export async function POST(request: NextRequest) {
       : "";
   const deliveryAreaInput =
     typeof body.delivery_area === "string" ? body.delivery_area.trim() : "";
-  const recipientName =
-    typeof body.recipient_name === "string" && body.recipient_name.trim()
-      ? body.recipient_name.trim()
-      : null;
-  const recipientPhone =
-    typeof body.recipient_phone === "string" && body.recipient_phone.trim()
-      ? body.recipient_phone.trim()
-      : null;
+
+  let recipientName: string | null = null;
+  let recipientPhone: string | null = null;
+  if (Array.isArray(body.recipients)) {
+    const serialized = serializeRecipients(body.recipients as OrderRecipient[]);
+    recipientName = serialized.recipient_name;
+    recipientPhone = serialized.recipient_phone;
+  } else {
+    recipientName =
+      typeof body.recipient_name === "string" && body.recipient_name.trim()
+        ? body.recipient_name.trim()
+        : null;
+    recipientPhone =
+      typeof body.recipient_phone === "string" && body.recipient_phone.trim()
+        ? body.recipient_phone.trim()
+        : null;
+  }
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
   if (!customerName) {
@@ -171,6 +181,7 @@ export async function POST(request: NextRequest) {
           customer_phone: customerPhone,
           recipient_name: recipientName,
           recipient_phone: recipientPhone,
+          recipients: parseRecipients(recipientName, recipientPhone),
           delivery_address: deliveryAddress,
           delivery_area: deliveryArea,
           subtotal,
@@ -227,6 +238,7 @@ export async function POST(request: NextRequest) {
           customer_phone: customerPhone,
           recipient_name: recipientName,
           recipient_phone: recipientPhone,
+          recipients: parseRecipients(recipientName, recipientPhone),
           delivery_address: deliveryAddress,
           delivery_area: deliveryArea,
           subtotal,

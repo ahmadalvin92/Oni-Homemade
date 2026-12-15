@@ -21,7 +21,8 @@ import {
 } from "lucide-react";
 import { BRAND } from "@/lib/constants";
 import { formatDateId, formatInvoiceRupiah, formatRupiah } from "@/lib/format";
-import type { MenuItem } from "@/types/database";
+import { formatRecipientsPlainText, parseRecipients } from "@/lib/recipients";
+import type { MenuItem, OrderRecipient } from "@/types/database";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ToastContainer, useToast } from "@/components/ui/Toast";
 
@@ -34,6 +35,7 @@ interface SubmittedOrderConfirmation {
   customer_phone: string;
   recipient_name: string | null;
   recipient_phone: string | null;
+  recipients?: OrderRecipient[];
   delivery_address: string;
   delivery_area: string | null;
   subtotal: number;
@@ -45,6 +47,20 @@ interface SubmittedOrderConfirmation {
     unit_price: number;
     line_total: number;
   }>;
+}
+
+interface RecipientRowState extends OrderRecipient {
+  localId: string;
+}
+
+function makeRecipientRow(): RecipientRowState {
+  return {
+    localId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: "",
+    phone: "",
+    address: "",
+    note: "",
+  };
 }
 
 function formatShortPrice(price: number): string {
@@ -67,8 +83,7 @@ export function CustomerStorefront({ menus }: { menus: MenuItem[] }) {
   const [deliveryArea, setDeliveryArea] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [hasRecipient, setHasRecipient] = useState(false);
-  const [recipientName, setRecipientName] = useState("");
-  const [recipientPhone, setRecipientPhone] = useState("");
+  const [recipients, setRecipients] = useState<RecipientRowState[]>([]);
   const [notes, setNotes] = useState("");
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -217,8 +232,14 @@ export function CustomerStorefront({ menus }: { menus: MenuItem[] }) {
           delivery_date: deliveryDate,
           delivery_area: deliveryArea.trim() || null,
           delivery_address: deliveryAddress.trim(),
-          recipient_name: hasRecipient ? recipientName.trim() || null : null,
-          recipient_phone: hasRecipient ? recipientPhone.trim() || null : null,
+          recipients: hasRecipient
+            ? recipients.map(({ name, phone, address, note }) => ({
+                name,
+                phone,
+                address,
+                note,
+              }))
+            : [],
           notes: notes.trim(),
           items: cartItems.map((c) => ({
             menu_id: c.menu.id,
@@ -253,9 +274,15 @@ export function CustomerStorefront({ menus }: { menus: MenuItem[] }) {
       )
       .join("\n");
 
-    const recipientLine = order.recipient_name
-      ? `\n🎁 *Penerima:* ${order.recipient_name}${order.recipient_phone ? ` (${order.recipient_phone})` : ""}`
-      : "";
+    const recList =
+      order.recipients && order.recipients.length > 0
+        ? order.recipients
+        : parseRecipients(order.recipient_name, order.recipient_phone);
+
+    const recipientLine =
+      recList.length > 0
+        ? `\n🎁 *Data Penerima (${recList.length}):*\n${formatRecipientsPlainText(recList)}`
+        : "";
 
     return `Halo Admin *Oni Homemade* 🌸
 Saya sudah input pesanan melalui website dengan detail berikut:
@@ -293,8 +320,7 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
     setDeliveryArea("");
     setDeliveryAddress("");
     setHasRecipient(false);
-    setRecipientName("");
-    setRecipientPhone("");
+    setRecipients([]);
     setNotes("");
   }
 
@@ -389,17 +415,33 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                   <span className="font-semibold text-[#1F1A17]">Alamat:</span>{" "}
                   {submittedOrder.delivery_address}
                 </p>
-                {submittedOrder.recipient_name && (
-                  <p className="mt-1">
-                    <span className="font-semibold text-[#7B1E26]">
-                      🎁 Penerima:
-                    </span>{" "}
-                    {submittedOrder.recipient_name}{" "}
-                    {submittedOrder.recipient_phone
-                      ? `(${submittedOrder.recipient_phone})`
-                      : ""}
-                  </p>
-                )}
+                {(() => {
+                  const recList =
+                    submittedOrder.recipients &&
+                    submittedOrder.recipients.length > 0
+                      ? submittedOrder.recipients
+                      : parseRecipients(
+                          submittedOrder.recipient_name,
+                          submittedOrder.recipient_phone
+                        );
+                  if (recList.length === 0) return null;
+                  return (
+                    <div className="mt-1.5 space-y-1 rounded-xl bg-white/80 p-2.5">
+                      <p className="font-semibold text-[#7B1E26]">
+                        🎁 Data Penerima ({recList.length}):
+                      </p>
+                      {recList.map((r, i) => (
+                        <p key={i} className="text-[11px] text-[#3D332D]">
+                          {recList.length > 1 ? `${i + 1}. ` : ""}
+                          <strong>{r.name}</strong>
+                          {r.phone ? ` (${r.phone})` : ""}
+                          {r.address ? ` — ${r.address}` : ""}
+                          {r.note ? ` · Ucapan: "${r.note}"` : ""}
+                        </p>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               <ul className="divide-y divide-[#E5DED4] border-t border-[#E5DED4] pt-2 text-xs">
@@ -484,10 +526,13 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
               </div>
 
               <h1 className="mt-4 font-brand text-3xl font-bold tracking-wide text-[#7B1E26] uppercase sm:text-5xl">
-                Christmas & Homemade Menu
+                Homemade Menu
               </h1>
+              <p className="mt-1.5 font-brand text-lg font-semibold text-[#2F5229] sm:text-xl">
+                Cita Rasa Rumahan Istimewa, Dibuat Segar untuk Momen Spesial Anda
+              </p>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#5C4E46]">
-                Hidangan rumahan spesial Oni Homemade yang dibuat segar sesuai pesanan. Pilih menu favorit Kakak di bawah, isi jadwal pengiriman, dan konfirmasi langsung lewat WhatsApp.
+                Setiap sajian Oni Homemade diracik dari bahan pilihan berkualitas dan dibuat segar sesuai pesanan — cocok untuk santapan keluarga, hantaran, hingga hampers spesial bagi orang terkasih.
               </p>
 
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 text-xs font-semibold">
@@ -512,13 +557,13 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                   onClick={() =>
                     setLightboxImage({
                       src: "/images/christmas-menu.jpg",
-                      title: "Oni Homemade — Christmas Menu",
+                      title: "Oni Homemade — Katalog Menu",
                     })
                   }
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#7B1E26]/30 bg-white px-4 py-2.5 text-xs font-semibold text-[#7B1E26] hover:bg-[#F5EFE4]"
                 >
                   <ImageIcon className="h-3.5 w-3.5" />
-                  Lihat Poster Menu Asli
+                  Lihat Poster Menu
                 </button>
                 <a
                   href={`https://wa.me/${BRAND.whatsappNumeric}`}
@@ -941,35 +986,133 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                       )}
                     </div>
 
-                    {/* Optional Gift Recipient */}
+                    {/* Optional Multi-Recipient Section */}
                     <div className="rounded-2xl border border-[#E5DED4] bg-[#FAF8F5]/70 p-3">
                       <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#5C151B]">
                         <input
                           type="checkbox"
                           checked={hasRecipient}
-                          onChange={(e) => setHasRecipient(e.target.checked)}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setHasRecipient(checked);
+                            if (checked && recipients.length === 0) {
+                              setRecipients([makeRecipientRow()]);
+                            }
+                          }}
                           className="h-4 w-4 accent-[#7B1E26]"
                         />
                         <Gift className="h-3.5 w-3.5" />
-                        Dikirim untuk orang lain? (Isi Data Penerima)
+                        Dikirim untuk orang lain? (Bisa isi beberapa penerima)
                       </label>
 
                       {hasRecipient && (
-                        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                          <input
-                            type="text"
-                            value={recipientName}
-                            onChange={(e) => setRecipientName(e.target.value)}
-                            placeholder="Nama Penerima"
-                            className="w-full rounded-lg border border-[#E5DED4] bg-white px-3 py-1.5 text-xs focus:border-[#7B1E26] focus:outline-none"
-                          />
-                          <input
-                            type="text"
-                            value={recipientPhone}
-                            onChange={(e) => setRecipientPhone(e.target.value)}
-                            placeholder="No. HP Penerima"
-                            className="w-full rounded-lg border border-[#E5DED4] bg-white px-3 py-1.5 text-xs focus:border-[#7B1E26] focus:outline-none"
-                          />
+                        <div className="mt-3 space-y-2.5">
+                          {recipients.map((rec, idx) => (
+                            <div
+                              key={rec.localId}
+                              className="space-y-2 rounded-xl border border-[#E5DED4] bg-white p-2.5"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold text-[#7B1E26]">
+                                  Penerima #{idx + 1}
+                                </span>
+                                {recipients.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRecipients((prev) =>
+                                        prev.filter(
+                                          (r) => r.localId !== rec.localId
+                                        )
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-red-600 hover:bg-red-50"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                    Hapus
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="grid gap-2 sm:grid-cols-2">
+                                <input
+                                  type="text"
+                                  value={rec.name}
+                                  onChange={(e) =>
+                                    setRecipients((prev) =>
+                                      prev.map((r) =>
+                                        r.localId === rec.localId
+                                          ? { ...r, name: e.target.value }
+                                          : r
+                                      )
+                                    )
+                                  }
+                                  placeholder="Nama Penerima"
+                                  className="w-full rounded-lg border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-1.5 text-xs focus:border-[#7B1E26] focus:bg-white focus:outline-none"
+                                />
+                                <input
+                                  type="text"
+                                  value={rec.phone}
+                                  onChange={(e) =>
+                                    setRecipients((prev) =>
+                                      prev.map((r) =>
+                                        r.localId === rec.localId
+                                          ? { ...r, phone: e.target.value }
+                                          : r
+                                      )
+                                    )
+                                  }
+                                  placeholder="No. HP Penerima"
+                                  className="w-full rounded-lg border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-1.5 text-xs focus:border-[#7B1E26] focus:bg-white focus:outline-none"
+                                />
+                              </div>
+
+                              <input
+                                type="text"
+                                value={rec.address || ""}
+                                onChange={(e) =>
+                                  setRecipients((prev) =>
+                                    prev.map((r) =>
+                                      r.localId === rec.localId
+                                        ? { ...r, address: e.target.value }
+                                        : r
+                                    )
+                                  )
+                                }
+                                placeholder="Alamat khusus penerima (opsional jika beda)"
+                                className="w-full rounded-lg border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-1.5 text-xs focus:border-[#7B1E26] focus:bg-white focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={rec.note || ""}
+                                onChange={(e) =>
+                                  setRecipients((prev) =>
+                                    prev.map((r) =>
+                                      r.localId === rec.localId
+                                        ? { ...r, note: e.target.value }
+                                        : r
+                                    )
+                                  )
+                                }
+                                placeholder="Isi kartu ucapan / catatan untuk penerima (opsional)"
+                                className="w-full rounded-lg border border-[#E5DED4] bg-[#FAF8F5] px-2.5 py-1.5 text-xs focus:border-[#7B1E26] focus:bg-white focus:outline-none"
+                              />
+                            </div>
+                          ))}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRecipients((prev) => [
+                                ...prev,
+                                makeRecipientRow(),
+                              ])
+                            }
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#7B1E26]/40 bg-white py-2 text-xs font-semibold text-[#7B1E26] transition hover:bg-[#F5EFE4]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Tambah Penerima Lain
+                          </button>
                         </div>
                       )}
                     </div>
@@ -982,7 +1125,7 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                         type="text"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder="cth: Kartu ucapan Natal, kirim pagi..."
+                        placeholder="cth: Tambah kartu ucapan, kirim pagi..."
                         className="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3.5 py-2 text-xs focus:border-[#7B1E26] focus:bg-white focus:outline-none"
                       />
                     </div>

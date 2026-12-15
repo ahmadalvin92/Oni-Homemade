@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   FileText,
+  Gift,
   Plus,
   Save,
   Sparkles,
@@ -19,10 +20,12 @@ import {
   PAYMENT_STATUS_OPTIONS,
 } from "@/lib/constants";
 import { formatRupiah, getJakartaTodayIso } from "@/lib/format";
+import { parseRecipients } from "@/lib/recipients";
 import { parseWhatsAppOrder } from "@/lib/wa-parser";
 import type {
   DeliveryStatus,
   MenuItem,
+  OrderRecipient,
   OrderWithItems,
   PaymentStatus,
 } from "@/types/database";
@@ -80,11 +83,13 @@ export function OrderForm({
   const [customerPhone, setCustomerPhone] = useState(
     initialOrder?.customer_phone || ""
   );
-  const [recipientName, setRecipientName] = useState(
-    initialOrder?.recipient_name || ""
-  );
-  const [recipientPhone, setRecipientPhone] = useState(
-    initialOrder?.recipient_phone || ""
+  const [recipients, setRecipients] = useState<
+    Array<OrderRecipient & { localId: string }>
+  >(() =>
+    parseRecipients(
+      initialOrder?.recipient_name,
+      initialOrder?.recipient_phone
+    ).map((r) => ({ ...r, localId: makeRowId() }))
   );
   const [deliveryArea, setDeliveryArea] = useState(
     initialOrder?.delivery_area || ""
@@ -163,8 +168,17 @@ export function OrderForm({
 
     if (parsed.customerName) setCustomerName(parsed.customerName);
     if (parsed.customerPhone) setCustomerPhone(parsed.customerPhone);
-    if (parsed.recipientName) setRecipientName(parsed.recipientName);
-    if (parsed.recipientPhone) setRecipientPhone(parsed.recipientPhone);
+    if (parsed.recipientName || parsed.recipientPhone) {
+      setRecipients([
+        {
+          localId: makeRowId(),
+          name: parsed.recipientName || "",
+          phone: parsed.recipientPhone || "",
+          address: "",
+          note: "",
+        },
+      ]);
+    }
     if (parsed.deliveryDate) setDeliveryDate(parsed.deliveryDate);
     if (parsed.deliveryAddress) setDeliveryAddress(parsed.deliveryAddress);
     if (parsed.deliveryArea) setDeliveryArea(parsed.deliveryArea);
@@ -289,8 +303,12 @@ export function OrderForm({
         delivery_date: deliveryDate,
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
-        recipient_name: recipientName.trim() || null,
-        recipient_phone: recipientPhone.trim() || null,
+        recipients: recipients.map(({ name, phone, address, note }) => ({
+          name,
+          phone,
+          address,
+          note,
+        })),
         delivery_area: deliveryArea.trim() || null,
         delivery_address: deliveryAddress.trim(),
         delivery_fee: Math.max(0, Math.round(Number(deliveryFee) || 0)),
@@ -505,32 +523,126 @@ export function OrderForm({
                 )}
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#3D332D]">
-                  Nama Penerima{" "}
-                  <span className="font-normal text-[#8C7E75]">(Opsional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
-                  placeholder="Isi jika dikirim untuk orang lain"
-                  className="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3.5 py-2 text-sm focus:border-[#7B1E26] focus:bg-white focus:outline-none"
-                />
-              </div>
+              <div className="sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3D332D]">
+                    <Gift className="h-3.5 w-3.5 text-[#7B1E26]" />
+                    Data Penerima{" "}
+                    <span className="font-normal text-[#8C7E75]">
+                      (Opsional — bisa tambah lebih dari 1 penerima)
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRecipients((prev) => [
+                        ...prev,
+                        {
+                          localId: makeRowId(),
+                          name: "",
+                          phone: "",
+                          address: "",
+                          note: "",
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#7B1E26]/30 bg-[#7B1E26]/5 px-2.5 py-1 text-[11px] font-semibold text-[#7B1E26] hover:bg-[#7B1E26] hover:text-white"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Tambah Penerima
+                  </button>
+                </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#3D332D]">
-                  No. Telepon Penerima{" "}
-                  <span className="font-normal text-[#8C7E75]">(Opsional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={recipientPhone}
-                  onChange={(e) => setRecipientPhone(e.target.value)}
-                  placeholder="08xx-xxxx-xxxx"
-                  className="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3.5 py-2 text-sm focus:border-[#7B1E26] focus:bg-white focus:outline-none"
-                />
+                {recipients.length > 0 && (
+                  <div className="mt-2.5 space-y-2.5">
+                    {recipients.map((rec, idx) => (
+                      <div
+                        key={rec.localId}
+                        className="rounded-xl border border-[#E5DED4] bg-[#FAF8F5]/70 p-3"
+                      >
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-[#7B1E26]">
+                            Penerima #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRecipients((prev) =>
+                                prev.filter((r) => r.localId !== rec.localId)
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Hapus
+                          </button>
+                        </div>
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <input
+                            type="text"
+                            value={rec.name}
+                            onChange={(e) =>
+                              setRecipients((prev) =>
+                                prev.map((r) =>
+                                  r.localId === rec.localId
+                                    ? { ...r, name: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            placeholder="Nama Penerima"
+                            className="w-full rounded-lg border border-[#E5DED4] bg-white px-3 py-1.5 text-xs focus:border-[#7B1E26] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={rec.phone}
+                            onChange={(e) =>
+                              setRecipients((prev) =>
+                                prev.map((r) =>
+                                  r.localId === rec.localId
+                                    ? { ...r, phone: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            placeholder="No. Telepon Penerima"
+                            className="w-full rounded-lg border border-[#E5DED4] bg-white px-3 py-1.5 text-xs focus:border-[#7B1E26] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={rec.address || ""}
+                            onChange={(e) =>
+                              setRecipients((prev) =>
+                                prev.map((r) =>
+                                  r.localId === rec.localId
+                                    ? { ...r, address: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            placeholder="Alamat khusus penerima (opsional)"
+                            className="w-full rounded-lg border border-[#E5DED4] bg-white px-3 py-1.5 text-xs focus:border-[#7B1E26] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={rec.note || ""}
+                            onChange={(e) =>
+                              setRecipients((prev) =>
+                                prev.map((r) =>
+                                  r.localId === rec.localId
+                                    ? { ...r, note: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            placeholder="Ucapan / catatan kartu (opsional)"
+                            className="w-full rounded-lg border border-[#E5DED4] bg-white px-3 py-1.5 text-xs focus:border-[#7B1E26] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -833,7 +945,7 @@ export function OrderForm({
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="cth: Kartu ucapan Natal, kirim jam 10 pagi..."
+                  placeholder="cth: Kartu ucapan custom, kirim jam 10 pagi..."
                   className="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#7B1E26] focus:bg-white focus:outline-none"
                 />
               </div>

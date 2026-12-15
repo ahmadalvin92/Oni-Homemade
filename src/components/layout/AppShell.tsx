@@ -16,6 +16,11 @@ import {
 import { BRAND, ROLE_META } from "@/lib/constants";
 import type { SafeUser } from "@/types/database";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import {
+  NewOrderFloatingBanner,
+  NotificationBell,
+  useOrderNotifications,
+} from "@/components/layout/AdminNotificationCenter";
 
 interface NavItem {
   href: string;
@@ -36,6 +41,7 @@ export function AppShell({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const notifState = useOrderNotifications(user.role);
 
   const isStaff = user.role === "STAFF";
   const isSuperAdmin = user.role === "SUPER_ADMIN";
@@ -93,22 +99,23 @@ export function AppShell({
     <div className="flex h-full flex-col justify-between bg-[#F5EFE4] border-r border-[#E5DED4]">
       <div>
         {/* Brand Header */}
-        <div className="border-b border-[#E5DED4] px-5 py-5">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E5DED4] px-5 py-5">
           <Link
             href="/admin"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center gap-3.5"
+            className="flex min-w-0 items-center gap-3.5"
           >
             <BrandLogo variant="medallion" size="sm" />
-            <div>
-              <p className="font-brand text-xl font-semibold tracking-tight text-[#7B1E26]">
+            <div className="min-w-0">
+              <p className="truncate font-brand text-xl font-semibold tracking-tight text-[#7B1E26]">
                 {BRAND.name}
               </p>
-              <p className="text-[11px] font-medium text-[#6B5F58]">
+              <p className="truncate text-[11px] font-medium text-[#6B5F58]">
                 Panel Admin · {BRAND.instagram}
               </p>
             </div>
           </Link>
+          <NotificationBell state={notifState} align="left" />
         </div>
 
         {/* Navigation Links */}
@@ -195,6 +202,7 @@ export function AppShell({
 
       {/* Mobile Topbar & Drawer */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        <NewOrderFloatingBanner state={notifState} />
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-[#E5DED4] bg-[#F5EFE4]/95 px-4 py-3 backdrop-blur lg:hidden">
           <Link href="/admin" className="flex items-center gap-2.5">
             <BrandLogo variant="medallion" size="sm" />
@@ -207,18 +215,21 @@ export function AppShell({
               </p>
             </div>
           </Link>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center rounded-xl border border-[#E5DED4] bg-white p-2 text-[#1F1A17] shadow-xs"
-            aria-label="Buka menu navigasi"
-          >
-            {mobileMenuOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <NotificationBell state={notifState} align="right" />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="inline-flex items-center justify-center rounded-xl border border-[#E5DED4] bg-white p-2 text-[#1F1A17] shadow-xs"
+              aria-label="Buka menu navigasi"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+          </div>
         </header>
 
         {mobileMenuOpen && (

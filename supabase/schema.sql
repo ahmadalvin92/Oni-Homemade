@@ -256,6 +256,16 @@ from (
       'Chicken Rosemary & Garnish (2 whole chicken)',
       '/images/menus/chicken-rosemary.jpg',
       80
+    ),
+    (
+      'Kartu Ucapan (Additional)',
+      'Kartu Ucapan (Additional)',
+      'Additional',
+      'per pcs',
+      10000,
+      'Kartu ucapan eksklusif Oni Homemade (Rp 10.000 / pcs)',
+      '/images/menus/kartu-ucapan.svg',
+      90
     )
 ) as v(name, invoice_label, category, variant, price, description, image_url, sort_order)
 where not exists (

@@ -52,6 +52,7 @@ const PRESET_MENU_PHOTOS = [
   { label: "Macaroni", url: "/images/menus/macaroni-cheese.jpg" },
   { label: "Banana Cake", url: "/images/menus/banana-cheese.jpg" },
   { label: "Chicken Rosemary", url: "/images/menus/chicken-rosemary.jpg" },
+  { label: "Kartu Ucapan", url: "/images/menus/kartu-ucapan.svg" },
 ];
 
 async function resizeImageFileToDataUrl(file: File): Promise<string> {

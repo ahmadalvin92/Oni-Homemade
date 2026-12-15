@@ -3,6 +3,7 @@ import test from "node:test";
 import bcrypt from "bcryptjs";
 import { signSessionToken, verifySessionToken } from "./auth.ts";
 import { formatInvoiceRupiah } from "./format.ts";
+import { parseRecipients, serializeRecipients } from "./recipients.ts";
 import { parseIndonesianDate, parseWhatsAppOrder } from "./wa-parser.ts";
 import type { MenuItem } from "../types/database.ts";
 
@@ -196,4 +197,75 @@ test("bcryptjs hash & compare and jose JWT sign/verify round-trip work", async (
   assert.equal(verified.sub, "1");
   assert.equal(verified.username, "michael");
   assert.equal(verified.role, "SUPER_ADMIN");
+});
+
+test("serializeRecipients & parseRecipients handle empty, legacy single, and multiple recipients", () => {
+  assert.deepEqual(serializeRecipients([]), {
+    recipient_name: null,
+    recipient_phone: null,
+  });
+
+  const single = serializeRecipients([
+    { name: "Ibu Melinda", phone: "0813-5566-7788" },
+  ]);
+  assert.equal(single.recipient_name, "Ibu Melinda");
+  assert.equal(single.recipient_phone, "0813-5566-7788");
+  assert.deepEqual(parseRecipients(single.recipient_name, single.recipient_phone), [
+    { name: "Ibu Melinda", phone: "0813-5566-7788" },
+  ]);
+
+  const multi = serializeRecipients([
+    {
+      name: "Bapak Budi",
+      phone: "0811-1111-2222",
+      address: "Jl. Kemang No. 1",
+      note: "Selamat Ulang Tahun",
+    },
+    {
+      name: "Ibu Sari",
+      phone: "0812-3333-4444",
+      note: "Terima kasih",
+    },
+  ]);
+  const parsedMulti = parseRecipients(multi.recipient_name, multi.recipient_phone);
+  assert.equal(parsedMulti.length, 2);
+  assert.equal(parsedMulti[0].name, "Bapak Budi");
+  assert.equal(parsedMulti[0].phone, "0811-1111-2222");
+  assert.equal(parsedMulti[0].address, "Jl. Kemang No. 1");
+  assert.equal(parsedMulti[0].note, "Selamat Ulang Tahun");
+  assert.equal(parsedMulti[1].name, "Ibu Sari");
+  assert.equal(parsedMulti[1].phone, "0812-3333-4444");
+  assert.equal(parsedMulti[1].note, "Terima kasih");
+});
+
+test("parseWhatsAppOrder matches Kartu Ucapan (Additional)", () => {
+  const menusWithCard: MenuItem[] = [
+    ...SAMPLE_MENUS,
+    {
+      id: 9,
+      name: "Kartu Ucapan (Additional)",
+      invoice_label: "Kartu Ucapan (Additional)",
+      category: "Additional",
+      variant: "per pcs",
+      price: 10000,
+      description: "",
+      is_active: true,
+      sort_order: 90,
+      created_at: "",
+    },
+  ];
+  const parsed = parseWhatsAppOrder(
+    `Nama: Alvin
+Nomor Telepon: 08123456789
+Jenis Pesanan:
+1x Original Lapis Legit (10x20)
+2x Kartu Ucapan (Additional)
+Tanggal Pengiriman: 20/12/2026
+Alamat Pengiriman: Pondok Indah`,
+    menusWithCard
+  );
+  assert.equal(parsed.matchedItems.length, 2);
+  assert.equal(parsed.matchedItems[1].menu_id, 9);
+  assert.equal(parsed.matchedItems[1].quantity, 2);
+  assert.equal(parsed.matchedItems[1].unit_price, 10000);
 });

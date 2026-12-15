@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#F5EFE4" />
+  <circle cx="120" cy="120" r="106" fill="#FAF8F5" stroke="#2F5229" stroke-width="2" stroke-opacity="0.2" />
+  <!-- Envelope / Card Shadow -->
+  <rect x="44" y="64" width="152" height="114" rx="12" fill="#D6CBC0" opacity="0.5" transform="rotate(-3 120 120)" />
+  <!-- Main Cream Greeting Card -->
+  <rect x="42" y="60" width="156" height="116" rx="12" fill="#FFFFFF" stroke="#2F5229" stroke-width="3" />
+  <!-- Inner Decorative Border -->
+  <rect x="52" y="70" width="136" height="96" rx="7" fill="#FAF8F5" stroke="#7B1E26" stroke-width="1.2" stroke-dasharray="4 3" />
+  <!-- Ribbon Accent -->
+  <path d="M42 94 H198" stroke="#2F5229" stroke-width="2" stroke-opacity="0.35" />
+  <!-- Wax Seal Circle -->
+  <circle cx="120" cy="94" r="16" fill="#7B1E26" />
+  <circle cx="120" cy="94" r="12" fill="none" stroke="#F5EFE4" stroke-width="1.2" />
+  <text x="120" y="98" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="bold" fill="#FFFFFF">ONI</text>
+  <!-- Card Greeting Lines -->
+  <text x="120" y="131" text-anchor="middle" font-family="Georgia, serif" font-size="15" font-style="italic" font-weight="bold" fill="#7B1E26">Kartu Ucapan</text>
+  <line x1="76" y1="143" x2="164" y2="143" stroke="#8C7E75" stroke-width="1.5" stroke-linecap="round" opacity="0.55" />
+  <line x1="88" y1="153" x2="152" y2="153" stroke="#8C7E75" stroke-width="1.5" stroke-linecap="round" opacity="0.4" />
+</svg>

@@ -1,9 +1,11 @@
 import type { NextRequest } from "next/server";
 import { addDaysIso, getJakartaTodayIso } from "@/lib/format";
+import { serializeRecipients } from "@/lib/recipients";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type {
   DashboardSummary,
   DeliveryStatus,
+  OrderRecipient,
   OrderWithItems,
   PaymentStatus,
   StaffOrderWithItems,
@@ -287,15 +289,24 @@ export function validateOrderPayload(
     return { error: "Alamat pengiriman wajib diisi." };
   }
 
-  const recipientName =
-    typeof body.recipient_name === "string" && body.recipient_name.trim()
-      ? body.recipient_name.trim()
-      : null;
+  let recipientName: string | null = null;
+  let recipientPhone: string | null = null;
 
-  const recipientPhone =
-    typeof body.recipient_phone === "string" && body.recipient_phone.trim()
-      ? body.recipient_phone.trim()
-      : null;
+  if (Array.isArray(body.recipients)) {
+    const serialized = serializeRecipients(body.recipients as OrderRecipient[]);
+    recipientName = serialized.recipient_name;
+    recipientPhone = serialized.recipient_phone;
+  } else {
+    recipientName =
+      typeof body.recipient_name === "string" && body.recipient_name.trim()
+        ? body.recipient_name.trim()
+        : null;
+
+    recipientPhone =
+      typeof body.recipient_phone === "string" && body.recipient_phone.trim()
+        ? body.recipient_phone.trim()
+        : null;
+  }
 
   const deliveryArea =
     typeof body.delivery_area === "string" && body.delivery_area.trim()

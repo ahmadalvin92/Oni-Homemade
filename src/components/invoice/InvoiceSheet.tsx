@@ -1,6 +1,7 @@
 import React from "react";
 import { BRAND } from "@/lib/constants";
 import { formatDateId, formatInvoiceRupiah } from "@/lib/format";
+import { parseRecipients } from "@/lib/recipients";
 import type { OrderWithItems } from "@/types/database";
 
 export interface InvoiceSheetOptions {
@@ -222,12 +223,24 @@ export function InvoiceSheet({
               <strong>Kepada:</strong> {order.customer_name} (
               {order.customer_phone})
             </div>
-            {order.recipient_name && (
-              <div>
-                <strong>Penerima:</strong> {order.recipient_name}
-                {order.recipient_phone ? ` (${order.recipient_phone})` : ""}
-              </div>
-            )}
+            {(() => {
+              const recList = parseRecipients(
+                order.recipient_name,
+                order.recipient_phone
+              );
+              if (recList.length === 0) return null;
+              return (
+                <div>
+                  <strong>Penerima:</strong>{" "}
+                  {recList
+                    .map(
+                      (r, i) =>
+                        `${recList.length > 1 ? `${i + 1}. ` : ""}${r.name}${r.phone ? ` (${r.phone})` : ""}`
+                    )
+                    .join("; ")}
+                </div>
+              );
+            })()}
             <div>
               <strong>Alamat:</strong> {order.delivery_address}
             </div>
