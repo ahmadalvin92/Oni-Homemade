@@ -241,6 +241,7 @@ export async function POST(request: NextRequest) {
           delivery_area: deliveryArea,
           subtotal,
           total_amount: subtotal,
+          recipients: parseRecipients(recipientName, recipientPhone),
           order_items: normalizedItems,
         },
       },
