@@ -124,7 +124,7 @@ export function CustomerStorefront({ menus }: { menus: MenuItem[] }) {
     return Object.entries(cart)
       .map(([idStr, qty]) => {
         const menu = menuMap.get(Number(idStr));
-        if (!menu || qty <= 0) return null;
+        if (!menu || menu.is_sold_out || qty <= 0) return null;
         return { menu, quantity: qty, lineTotal: menu.price * qty };
       })
       .filter(
@@ -144,6 +144,16 @@ export function CustomerStorefront({ menus }: { menus: MenuItem[] }) {
   );
 
   function updateCartQty(menuId: number, delta: number) {
+    if (delta > 0) {
+      const targetMenu = menus.find((m) => m.id === menuId);
+      if (targetMenu?.is_sold_out) {
+        showToast(
+          `Maaf, "${targetMenu.name}" sedang Sold Out.`,
+          "error"
+        );
+        return;
+      }
+    }
     setCart((prev) => {
       const current = prev[menuId] ?? 0;
       const next = Math.max(0, current + delta);
@@ -621,6 +631,9 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                         const primaryPhoto =
                           categoryItems.find((i) => i.image_url)?.image_url ||
                           "";
+                        const allCategorySoldOut =
+                          categoryItems.length > 0 &&
+                          categoryItems.every((i) => Boolean(i.is_sold_out));
                         const photoRight = catIdx % 2 === 1;
 
                         return (
@@ -652,8 +665,15 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                                   <img
                                     src={primaryPhoto}
                                     alt={categoryName}
-                                    className="h-full w-full scale-105 object-cover"
+                                    className={`h-full w-full scale-105 object-cover ${
+                                      allCategorySoldOut ? "opacity-60 grayscale-[30%]" : ""
+                                    }`}
                                   />
+                                  {allCategorySoldOut && (
+                                    <span className="absolute inset-x-2 bottom-2 rounded-full bg-red-600/95 px-2 py-0.5 text-center text-[10px] font-extrabold tracking-wide text-white shadow">
+                                      SOLD OUT
+                                    </span>
+                                  )}
                                 </button>
                               )}
 
@@ -665,6 +685,7 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                                 <div className="mt-2 divide-y divide-[#2F5229]/15">
                                   {categoryItems.map((menu) => {
                                     const qty = cart[menu.id] ?? 0;
+                                    const isSoldOut = Boolean(menu.is_sold_out);
                                     const hasDistinctItemPhoto =
                                       Boolean(menu.image_url) &&
                                       menu.image_url !== primaryPhoto;
@@ -672,7 +693,9 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                                     return (
                                       <div
                                         key={menu.id}
-                                        className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                                        className={`flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                                          isSoldOut ? "opacity-75" : ""
+                                        }`}
                                       >
                                         <div className="flex min-w-0 flex-1 items-center gap-3">
                                           {hasDistinctItemPhoto && (
@@ -689,7 +712,9 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                                               <img
                                                 src={menu.image_url}
                                                 alt={menu.name}
-                                                className="h-full w-full scale-105 object-cover"
+                                                className={`h-full w-full scale-105 object-cover ${
+                                                  isSoldOut ? "opacity-60 grayscale-[35%]" : ""
+                                                }`}
                                               />
                                             </button>
                                           )}
@@ -703,6 +728,11 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
                                                   ({menu.variant})
                                                 </span>
                                               )}
+                                              {isSoldOut && (
+                                                <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white shadow-xs">
+                                                  SOLD OUT
+                                                </span>
+                                              )}
                                             </div>
                                             {menu.description && (
                                               <p className="mt-0.5 text-xs text-[#6B5F58]">
@@ -714,15 +744,33 @@ _(Mohon info total ongkos kirim & Invoice resmi, serta bukti pengiriman saat har
 
                                         <div className="flex items-center justify-between gap-3 sm:justify-end">
                                           <div className="text-left sm:text-right">
-                                            <span className="text-base font-extrabold text-[#7B1E26]">
+                                            <span
+                                              className={`text-base font-extrabold ${
+                                                isSoldOut
+                                                  ? "text-[#8C7E75] line-through"
+                                                  : "text-[#7B1E26]"
+                                              }`}
+                                            >
                                               {formatShortPrice(menu.price)}
                                             </span>
-                                            <p className="text-[11px] font-medium text-[#6B5F58]">
+                                            <p
+                                              className={`text-[11px] font-medium text-[#6B5F58] ${
+                                                isSoldOut ? "line-through" : ""
+                                              }`}
+                                            >
                                               {formatRupiah(menu.price)}
                                             </p>
                                           </div>
 
-                                          {qty === 0 ? (
+                                          {isSoldOut ? (
+                                            <button
+                                              type="button"
+                                              disabled
+                                              className="inline-flex cursor-not-allowed items-center rounded-full border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-700"
+                                            >
+                                              Sold Out
+                                            </button>
+                                          ) : qty === 0 ? (
                                             <button
                                               type="button"
                                               onClick={() =>

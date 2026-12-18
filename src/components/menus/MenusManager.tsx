@@ -5,10 +5,15 @@ import {
   ArrowDown,
   ArrowUp,
   AtSign,
+  Check,
+  CheckCircle2,
   Edit3,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
   LayoutGrid,
   MessageCircle,
+  PackageX,
   Plus,
   Search,
   Sparkles,
@@ -33,6 +38,7 @@ interface MenuFormState {
   image_url: string;
   sort_order: number;
   is_active: boolean;
+  is_sold_out: boolean;
 }
 
 const EMPTY_MENU_FORM: MenuFormState = {
@@ -45,6 +51,7 @@ const EMPTY_MENU_FORM: MenuFormState = {
   image_url: "",
   sort_order: 100,
   is_active: true,
+  is_sold_out: false,
 };
 
 const PRESET_MENU_PHOTOS = [
@@ -116,7 +123,7 @@ export function MenusManager({
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState<
-    "ALL" | "ACTIVE" | "INACTIVE"
+    "ALL" | "AVAILABLE" | "SOLD_OUT" | "INACTIVE"
   >("ALL");
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -124,9 +131,22 @@ export function MenusManager({
   const [form, setForm] = useState<MenuFormState>(EMPTY_MENU_FORM);
   const [saving, setSaving] = useState(false);
   const [reorderingId, setReorderingId] = useState<number | null>(null);
+  const [togglingSoldOutId, setTogglingSoldOutId] = useState<number | null>(null);
+
+  const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
+  const [editingPriceValue, setEditingPriceValue] = useState<string>("");
+  const [savingPriceId, setSavingPriceId] = useState<number | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<MenuItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const stockStats = useMemo(() => {
+    const total = menus.length;
+    const available = menus.filter((m) => m.is_active && !m.is_sold_out).length;
+    const soldOut = menus.filter((m) => m.is_active && m.is_sold_out).length;
+    const hidden = menus.filter((m) => !m.is_active).length;
+    return { total, available, soldOut, hidden };
+  }, [menus]);
 
   const categories = useMemo(() => {
     const ordered: string[] = [];
@@ -148,7 +168,12 @@ export function MenusManager({
       if (categoryFilter !== "ALL" && m.category !== categoryFilter) {
         return false;
       }
-      if (statusFilter === "ACTIVE" && !m.is_active) return false;
+      if (statusFilter === "AVAILABLE" && (!m.is_active || m.is_sold_out)) {
+        return false;
+      }
+      if (statusFilter === "SOLD_OUT" && (!m.is_active || !m.is_sold_out)) {
+        return false;
+      }
       if (statusFilter === "INACTIVE" && m.is_active) return false;
       if (!q) return true;
       return (
@@ -197,6 +222,7 @@ export function MenusManager({
       image_url: menu.image_url || "",
       sort_order: menu.sort_order,
       is_active: menu.is_active,
+      is_sold_out: Boolean(menu.is_sold_out),
     });
     setModalOpen(true);
   }
@@ -286,17 +312,25 @@ export function MenusManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: nextActive }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setMenus((prev) =>
           prev.map((m) =>
             m.id === menu.id ? { ...m, is_active: menu.is_active } : m
           )
         );
-        showToast("Gagal mengubah status menu.", "error");
+        showToast(data?.error || "Gagal mengubah tampilan menu.", "error");
         return;
       }
+      if (data?.menu) {
+        setMenus((prev) =>
+          prev.map((m) => (m.id === menu.id ? data.menu : m))
+        );
+      }
       showToast(
-        nextActive ? `${menu.name} diaktifkan.` : `${menu.name} dinonaktifkan.`
+        nextActive
+          ? `${menu.name} ditampilkan di halaman customer.`
+          : `${menu.name} disembunyikan dari halaman customer.`
       );
     } catch {
       setMenus((prev) =>
@@ -305,6 +339,102 @@ export function MenusManager({
         )
       );
       showToast("Koneksi terputus.", "error");
+    }
+  }
+
+  async function handleToggleSoldOut(menu: MenuItem) {
+    const prevSoldOut = Boolean(menu.is_sold_out);
+    const nextSoldOut = !prevSoldOut;
+    setTogglingSoldOutId(menu.id);
+    setMenus((prev) =>
+      prev.map((m) =>
+        m.id === menu.id ? { ...m, is_sold_out: nextSoldOut } : m
+      )
+    );
+
+    try {
+      const res = await fetch(`/api/menus/${menu.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_sold_out: nextSoldOut }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMenus((prev) =>
+          prev.map((m) =>
+            m.id === menu.id ? { ...m, is_sold_out: prevSoldOut } : m
+          )
+        );
+        showToast(data?.error || "Gagal mengubah status stok.", "error");
+        return;
+      }
+      if (data?.menu) {
+        setMenus((prev) =>
+          prev.map((m) => (m.id === menu.id ? data.menu : m))
+        );
+      }
+      showToast(
+        nextSoldOut
+          ? `"${menu.name}" ditandai SOLD OUT.`
+          : `"${menu.name}" tersedia kembali (Masih Ada).`
+      );
+    } catch {
+      setMenus((prev) =>
+        prev.map((m) =>
+          m.id === menu.id ? { ...m, is_sold_out: prevSoldOut } : m
+        )
+      );
+      showToast("Koneksi terputus.", "error");
+    } finally {
+      setTogglingSoldOutId(null);
+    }
+  }
+
+  function startInlinePriceEdit(menu: MenuItem) {
+    setEditingPriceId(menu.id);
+    setEditingPriceValue(String(menu.price));
+  }
+
+  function cancelInlinePriceEdit() {
+    setEditingPriceId(null);
+    setEditingPriceValue("");
+  }
+
+  async function saveInlinePrice(menu: MenuItem) {
+    const parsed = Math.round(Number(editingPriceValue));
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      showToast("Masukkan angka harga yang valid (>= 0).", "error");
+      return;
+    }
+
+    if (parsed === menu.price) {
+      cancelInlinePriceEdit();
+      return;
+    }
+
+    setSavingPriceId(menu.id);
+    try {
+      const res = await fetch(`/api/menus/${menu.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ price: parsed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data?.error || "Gagal memperbarui harga.", "error");
+        return;
+      }
+      setMenus((prev) =>
+        prev.map((m) => (m.id === menu.id ? data.menu : m))
+      );
+      cancelInlinePriceEdit();
+      showToast(
+        `Harga "${menu.name}" diperbarui menjadi ${formatRupiah(parsed)}.`
+      );
+    } catch {
+      showToast("Gagal terhubung ke server.", "error");
+    } finally {
+      setSavingPriceId(null);
     }
   }
 
@@ -393,10 +523,11 @@ export function MenusManager({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-brand text-3xl font-semibold text-[#1F1A17]">
-            Master Menu Oni Homemade
+            Master Menu, Harga & Stok
           </h1>
           <p className="mt-1 text-sm text-[#6B5F58]">
-            Atur kategori, varian ukuran, harga, urutan menu, dan label otomatis untuk Invoice & Smart WA Parser.
+            Ubah status <span className="font-semibold text-emerald-700">Masih Ada</span> /{" "}
+            <span className="font-semibold text-red-700">Sold Out</span>, edit harga langsung dengan 1 klik, atau tambah &amp; atur varian menu.
           </p>
         </div>
 
@@ -439,6 +570,89 @@ export function MenusManager({
         </div>
       </div>
 
+      {/* Summary Stats Cards (Quick Stock Filter) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("ALL")}
+          className={`rounded-2xl border p-4 text-left transition ${
+            statusFilter === "ALL"
+              ? "border-[#7B1E26] bg-[#FAF8F5] ring-1 ring-[#7B1E26]/20"
+              : "border-[#E5DED4] bg-white hover:border-[#7B1E26]/35"
+          }`}
+        >
+          <p className="text-[11px] font-bold tracking-wider text-[#6B5F58] uppercase">
+            Total Menu
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-[#1F1A17]">
+            {stockStats.total}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#8C7E75]">
+            Semua item terdaftar
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("AVAILABLE")}
+          className={`rounded-2xl border p-4 text-left transition ${
+            statusFilter === "AVAILABLE"
+              ? "border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/20"
+              : "border-[#E5DED4] bg-white hover:border-emerald-300"
+          }`}
+        >
+          <p className="text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+            Masih Ada
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-800">
+            {stockStats.available}
+          </p>
+          <p className="mt-0.5 text-[11px] text-emerald-700/80">
+            Siap dipesan customer
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("SOLD_OUT")}
+          className={`rounded-2xl border p-4 text-left transition ${
+            statusFilter === "SOLD_OUT"
+              ? "border-red-500 bg-red-50/70 ring-1 ring-red-500/20"
+              : "border-[#E5DED4] bg-white hover:border-red-300"
+          }`}
+        >
+          <p className="text-[11px] font-bold tracking-wider text-red-700 uppercase">
+            Sold Out
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-red-700">
+            {stockStats.soldOut}
+          </p>
+          <p className="mt-0.5 text-[11px] text-red-600/90">
+            Ditandai habis di web
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("INACTIVE")}
+          className={`rounded-2xl border p-4 text-left transition ${
+            statusFilter === "INACTIVE"
+              ? "border-stone-400 bg-stone-100 ring-1 ring-stone-400/20"
+              : "border-[#E5DED4] bg-white hover:border-stone-300"
+          }`}
+        >
+          <p className="text-[11px] font-bold tracking-wider text-stone-600 uppercase">
+            Disembunyikan
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-stone-700">
+            {stockStats.hidden}
+          </p>
+          <p className="mt-0.5 text-[11px] text-stone-500">
+            Tidak tampil ke customer
+          </p>
+        </button>
+      </div>
+
       {/* Filters */}
       <div className="rounded-2xl border border-[#E5DED4] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center gap-1.5 pb-3">
@@ -473,13 +687,16 @@ export function MenusManager({
           <select
             value={statusFilter}
             onChange={(e) =>
-              setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE")
+              setStatusFilter(
+                e.target.value as "ALL" | "AVAILABLE" | "SOLD_OUT" | "INACTIVE"
+              )
             }
             className="rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-2 text-sm focus:border-[#7B1E26] focus:bg-white focus:outline-none"
           >
             <option value="ALL">Semua Status</option>
-            <option value="ACTIVE">Hanya Menu Aktif</option>
-            <option value="INACTIVE">Nonaktif</option>
+            <option value="AVAILABLE">Masih Ada (Tersedia)</option>
+            <option value="SOLD_OUT">Sold Out</option>
+            <option value="INACTIVE">Disembunyikan (Nonaktif)</option>
           </select>
         </div>
       </div>
@@ -509,7 +726,7 @@ export function MenusManager({
               Oni Homemade Menu
             </h2>
             <p className="mt-1 text-xs font-medium text-[#6B5F58]">
-              Tampilan katalog & pengaturan menu — klik Edit, atur urutan (↑/↓), atau nonaktifkan item langsung dari sini.
+              Klik harga untuk ubah cepat, klik tombol Stok untuk tandai Masih Ada / Sold Out, atau klik Edit untuk pengaturan lengkap.
             </p>
           </div>
 
@@ -549,119 +766,235 @@ export function MenusManager({
                   </div>
 
                   <div className="mt-3 divide-y divide-[#2F5229]/15">
-                    {categoryItems.map((menu, idx) => (
-                      <div
-                        key={menu.id}
-                        className={`flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between ${
-                          !menu.is_active ? "opacity-55" : ""
-                        }`}
-                      >
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
-                          {menu.image_url && menu.image_url !== primaryPhoto && (
-                            <img
-                              src={menu.image_url}
-                              alt={menu.name}
-                              className="h-10 w-10 shrink-0 rounded-full border border-[#2F5229]/60 object-cover"
-                            />
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-bold text-[#1F1A17] sm:text-base">
-                                {menu.name}
-                              </span>
-                              {menu.variant && (
-                                <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium italic text-[#5C4E46] ring-1 ring-[#E5DED4]">
-                                  ({menu.variant})
+                    {categoryItems.map((menu, idx) => {
+                      const isSoldOut = Boolean(menu.is_sold_out);
+                      const isEditingPrice = editingPriceId === menu.id;
+
+                      return (
+                        <div
+                          key={menu.id}
+                          className={`flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                            !menu.is_active
+                              ? "opacity-50"
+                              : isSoldOut
+                              ? "opacity-80"
+                              : ""
+                          }`}
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            {menu.image_url && menu.image_url !== primaryPhoto && (
+                              <img
+                                src={menu.image_url}
+                                alt={menu.name}
+                                className="h-10 w-10 shrink-0 rounded-full border border-[#2F5229]/60 object-cover"
+                              />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-bold text-[#1F1A17] sm:text-base">
+                                  {menu.name}
                                 </span>
-                              )}
-                              {!menu.is_active && (
-                                <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold text-stone-700">
-                                  NONAKTIF
+                                {menu.variant && (
+                                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium italic text-[#5C4E46] ring-1 ring-[#E5DED4]">
+                                    ({menu.variant})
+                                  </span>
+                                )}
+                                {menu.is_active && isSoldOut && (
+                                  <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+                                    SOLD OUT
+                                  </span>
+                                )}
+                                {!menu.is_active && (
+                                  <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold text-stone-700">
+                                    DISEMBUNYIKAN
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-xs text-[#6B5F58]">
+                                Label Invoice:{" "}
+                                <span className="font-medium text-[#3D332D]">
+                                  {menu.invoice_label}
                                 </span>
-                              )}
+                              </p>
                             </div>
-                            <p className="mt-0.5 text-xs text-[#6B5F58]">
-                              Label Invoice:{" "}
-                              <span className="font-medium text-[#3D332D]">
-                                {menu.invoice_label}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-                          <div className="text-left sm:text-right">
-                            <span className="text-base font-extrabold text-[#7B1E26]">
-                              {formatShortPrice(menu.price)}
-                            </span>
-                            <span className="ml-2 text-xs font-medium text-[#6B5F58]">
-                              ({formatRupiah(menu.price)})
-                            </span>
                           </div>
 
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={idx === 0 || reorderingId === menu.id}
-                              onClick={() =>
-                                handleMoveItem(categoryItems, idx, "up")
-                              }
-                              title="Geser ke atas"
-                              className="rounded-lg border border-[#E5DED4] bg-white p-1.5 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
-                            >
-                              <ArrowUp className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                idx === categoryItems.length - 1 ||
-                                reorderingId === menu.id
-                              }
-                              onClick={() =>
-                                handleMoveItem(categoryItems, idx, "down")
-                              }
-                              title="Geser ke bawah"
-                              className="rounded-lg border border-[#E5DED4] bg-white p-1.5 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleToggleActive(menu)}
-                              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
-                                menu.is_active
-                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                  : "border-stone-200 bg-stone-100 text-stone-600 hover:bg-stone-200"
-                              }`}
-                            >
-                              {menu.is_active ? "Aktif" : "Nonaktif"}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(menu)}
-                              title="Edit menu"
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#E5DED4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F1A17] hover:bg-[#FAF8F5]"
-                            >
-                              <Edit3 className="h-3 w-3" />
-                              Edit
-                            </button>
-
-                            {isSuperAdmin && (
+                          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
+                            {isEditingPrice ? (
+                              <div className="flex items-center gap-1.5 rounded-xl border border-[#7B1E26]/40 bg-white px-2 py-1 shadow-xs">
+                                <span className="text-xs font-semibold text-[#6B5F58]">
+                                  Rp
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1000}
+                                  autoFocus
+                                  value={editingPriceValue}
+                                  onChange={(e) =>
+                                    setEditingPriceValue(e.target.value)
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      saveInlinePrice(menu);
+                                    } else if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      cancelInlinePriceEdit();
+                                    }
+                                  }}
+                                  className="w-28 bg-transparent text-sm font-bold text-[#1F1A17] focus:outline-none"
+                                  aria-label={`Edit harga ${menu.name}`}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingPriceId === menu.id}
+                                  onClick={() => saveInlinePrice(menu)}
+                                  title="Simpan harga"
+                                  className="rounded-lg bg-emerald-600 p-1 text-white hover:bg-emerald-700 disabled:opacity-50"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingPriceId === menu.id}
+                                  onClick={cancelInlinePriceEdit}
+                                  title="Batal"
+                                  className="rounded-lg bg-stone-100 p-1 text-stone-600 hover:bg-stone-200"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
                               <button
                                 type="button"
-                                onClick={() => setDeleteTarget(menu)}
-                                title="Hapus menu"
-                                className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-600 hover:text-white"
+                                onClick={() => startInlinePriceEdit(menu)}
+                                title="Klik untuk ubah harga cepat"
+                                className="group inline-flex items-center gap-1.5 rounded-xl border border-transparent px-2 py-1 text-left transition hover:border-[#7B1E26]/30 hover:bg-white sm:text-right"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <span
+                                  className={`text-base font-extrabold ${
+                                    isSoldOut
+                                      ? "text-[#8C7E75] line-through"
+                                      : "text-[#7B1E26]"
+                                  }`}
+                                >
+                                  {formatShortPrice(menu.price)}
+                                </span>
+                                <span className="text-xs font-medium text-[#6B5F58]">
+                                  ({formatRupiah(menu.price)})
+                                </span>
+                                <Edit3 className="h-3 w-3 text-[#9B8E85] opacity-70 transition group-hover:text-[#7B1E26] group-hover:opacity-100" />
                               </button>
                             )}
+
+                            <div className="flex flex-wrap items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0 || reorderingId === menu.id}
+                                onClick={() =>
+                                  handleMoveItem(categoryItems, idx, "up")
+                                }
+                                title="Geser ke atas"
+                                className="rounded-lg border border-[#E5DED4] bg-white p-1.5 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  idx === categoryItems.length - 1 ||
+                                  reorderingId === menu.id
+                                }
+                                onClick={() =>
+                                  handleMoveItem(categoryItems, idx, "down")
+                                }
+                                title="Geser ke bawah"
+                                className="rounded-lg border border-[#E5DED4] bg-white p-1.5 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={togglingSoldOutId === menu.id}
+                                onClick={() => handleToggleSoldOut(menu)}
+                                title={
+                                  isSoldOut
+                                    ? "Klik untuk tandai Masih Ada"
+                                    : "Klik untuk tandai Sold Out"
+                                }
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-60 ${
+                                  isSoldOut
+                                    ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-100"
+                                    : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                }`}
+                              >
+                                {isSoldOut ? (
+                                  <>
+                                    <PackageX className="h-3 w-3" />
+                                    Sold Out
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    Masih Ada
+                                  </>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleActive(menu)}
+                                title={
+                                  menu.is_active
+                                    ? "Tampil di web customer (klik untuk sembunyikan)"
+                                    : "Disembunyikan dari web customer (klik untuk tampilkan)"
+                                }
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                                  menu.is_active
+                                    ? "border-[#E5DED4] bg-white text-[#5C4E46] hover:bg-[#FAF8F5]"
+                                    : "border-stone-300 bg-stone-200 text-stone-700 hover:bg-stone-300"
+                                }`}
+                              >
+                                {menu.is_active ? (
+                                  <>
+                                    <Eye className="h-3 w-3" />
+                                    Tampil
+                                  </>
+                                ) : (
+                                  <>
+                                    <EyeOff className="h-3 w-3" />
+                                    Sembunyi
+                                  </>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(menu)}
+                                title="Edit menu lengkap"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#E5DED4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F1A17] hover:bg-[#FAF8F5]"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                Edit
+                              </button>
+
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(menu)}
+                                  title="Hapus menu"
+                                  className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-600 hover:text-white"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -697,107 +1030,214 @@ export function MenusManager({
                 <tr className="border-b border-[#E5DED4] bg-[#FAF8F5] text-[11px] font-bold tracking-wider text-[#6B5F58] uppercase">
                   <th className="px-4 py-3.5">Urutan</th>
                   <th className="px-4 py-3.5">Kategori</th>
-                  <th className="px-4 py-3.5">Nama Menu & Varian</th>
+                  <th className="px-4 py-3.5">Nama Menu &amp; Varian</th>
                   <th className="px-4 py-3.5">Label di Invoice</th>
-                  <th className="px-4 py-3.5">Harga</th>
-                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-4 py-3.5">Harga (Klik Ubah)</th>
+                  <th className="px-4 py-3.5">Stok</th>
+                  <th className="px-4 py-3.5">Tampil</th>
                   <th className="px-4 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0EAE0]">
-                {filteredMenus.map((menu, idx) => (
-                  <tr key={menu.id} className="hover:bg-[#FAF8F5]/70">
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={idx === 0 || reorderingId === menu.id}
-                          onClick={() => handleMoveItem(filteredMenus, idx, "up")}
-                          className="rounded border border-[#E5DED4] p-1 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
-                        >
-                          <ArrowUp className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={
-                            idx === filteredMenus.length - 1 ||
-                            reorderingId === menu.id
-                          }
-                          onClick={() =>
-                            handleMoveItem(filteredMenus, idx, "down")
-                          }
-                          className="rounded border border-[#E5DED4] p-1 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-xs font-semibold text-[#7B1E26]">
-                      {menu.category}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        {menu.image_url ? (
-                          <img
-                            src={menu.image_url}
-                            alt={menu.name}
-                            className="h-10 w-10 shrink-0 rounded-full border border-[#2F5229]/50 object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-[#D6CBC0] bg-[#FAF8F5] text-[#9B8E85]">
-                            <ImageIcon className="h-4 w-4" />
-                          </div>
-                        )}
-                        <div>
-                          <p className="font-semibold text-[#1F1A17]">{menu.name}</p>
-                          {menu.variant && (
-                            <p className="text-xs text-[#6B5F58]">{menu.variant}</p>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[#5C4E46]">
-                      {menu.invoice_label}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-[#1F1A17] whitespace-nowrap">
-                      {formatRupiah(menu.price)}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(menu)}
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                          menu.is_active
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-stone-200 bg-stone-100 text-stone-600"
-                        }`}
-                      >
-                        {menu.is_active ? "Aktif" : "Nonaktif"}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(menu)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E5DED4] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1F1A17] hover:bg-[#F5EFE4]"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Edit
-                        </button>
-                        {isSuperAdmin && (
+                {filteredMenus.map((menu, idx) => {
+                  const isSoldOut = Boolean(menu.is_sold_out);
+                  const isEditingPrice = editingPriceId === menu.id;
+
+                  return (
+                    <tr
+                      key={menu.id}
+                      className={`hover:bg-[#FAF8F5]/70 ${
+                        !menu.is_active ? "opacity-55" : ""
+                      }`}
+                    >
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setDeleteTarget(menu)}
-                            className="inline-flex items-center rounded-lg border border-red-200 bg-red-50/70 p-1.5 text-red-700 hover:bg-red-600 hover:text-white"
+                            disabled={idx === 0 || reorderingId === menu.id}
+                            onClick={() => handleMoveItem(filteredMenus, idx, "up")}
+                            className="rounded border border-[#E5DED4] p-1 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <ArrowUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              idx === filteredMenus.length - 1 ||
+                              reorderingId === menu.id
+                            }
+                            onClick={() =>
+                              handleMoveItem(filteredMenus, idx, "down")
+                            }
+                            className="rounded border border-[#E5DED4] p-1 text-[#5C4E46] hover:bg-[#FAF8F5] disabled:opacity-35"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs font-semibold text-[#7B1E26]">
+                        {menu.category}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          {menu.image_url ? (
+                            <img
+                              src={menu.image_url}
+                              alt={menu.name}
+                              className="h-10 w-10 shrink-0 rounded-full border border-[#2F5229]/50 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-[#D6CBC0] bg-[#FAF8F5] text-[#9B8E85]">
+                              <ImageIcon className="h-4 w-4" />
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="font-semibold text-[#1F1A17]">
+                                {menu.name}
+                              </p>
+                              {isSoldOut && (
+                                <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                  SOLD OUT
+                                </span>
+                              )}
+                            </div>
+                            {menu.variant && (
+                              <p className="text-xs text-[#6B5F58]">
+                                {menu.variant}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[#5C4E46]">
+                        {menu.invoice_label}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-[#1F1A17] whitespace-nowrap">
+                        {isEditingPrice ? (
+                          <div className="inline-flex items-center gap-1 rounded-lg border border-[#7B1E26]/40 bg-white px-2 py-1">
+                            <span className="text-xs text-[#6B5F58]">Rp</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step={1000}
+                              autoFocus
+                              value={editingPriceValue}
+                              onChange={(e) =>
+                                setEditingPriceValue(e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  saveInlinePrice(menu);
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  cancelInlinePriceEdit();
+                                }
+                              }}
+                              className="w-24 bg-transparent text-xs font-bold focus:outline-none"
+                              aria-label={`Edit harga ${menu.name}`}
+                            />
+                            <button
+                              type="button"
+                              disabled={savingPriceId === menu.id}
+                              onClick={() => saveInlinePrice(menu)}
+                              className="rounded bg-emerald-600 p-1 text-white hover:bg-emerald-700"
+                            >
+                              <Check className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingPriceId === menu.id}
+                              onClick={cancelInlinePriceEdit}
+                              className="rounded bg-stone-100 p-1 text-stone-600 hover:bg-stone-200"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startInlinePriceEdit(menu)}
+                            title="Klik untuk ubah harga"
+                            className="group inline-flex items-center gap-1.5 rounded-lg border border-transparent px-1.5 py-0.5 transition hover:border-[#7B1E26]/30 hover:bg-[#FAF8F5]"
+                          >
+                            <span>{formatRupiah(menu.price)}</span>
+                            <Edit3 className="h-3 w-3 text-[#9B8E85] opacity-70 group-hover:text-[#7B1E26] group-hover:opacity-100" />
                           </button>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={togglingSoldOutId === menu.id}
+                          onClick={() => handleToggleSoldOut(menu)}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition disabled:opacity-60 ${
+                            isSoldOut
+                              ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-100"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          }`}
+                        >
+                          {isSoldOut ? (
+                            <>
+                              <PackageX className="h-3 w-3" />
+                              Sold Out
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="h-3 w-3" />
+                              Masih Ada
+                            </>
+                          )}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(menu)}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                            menu.is_active
+                              ? "border-[#E5DED4] bg-white text-[#5C4E46] hover:bg-[#FAF8F5]"
+                              : "border-stone-300 bg-stone-200 text-stone-700 hover:bg-stone-300"
+                          }`}
+                        >
+                          {menu.is_active ? (
+                            <>
+                              <Eye className="h-3 w-3" />
+                              Tampil
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="h-3 w-3" />
+                              Sembunyi
+                            </>
+                          )}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(menu)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#E5DED4] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1F1A17] hover:bg-[#F5EFE4]"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(menu)}
+                              className="inline-flex items-center rounded-lg border border-red-200 bg-red-50/70 p-1.5 text-red-700 hover:bg-red-600 hover:text-white"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1004,17 +1444,56 @@ export function MenusManager({
                 />
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-semibold text-[#1F1A17]">
-                <input
-                  type="checkbox"
-                  checked={form.is_active}
-                  onChange={(e) =>
-                    setForm({ ...form, is_active: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#7B1E26]"
-                />
-                Menu Aktif (ditampilkan saat input pesanan)
-              </label>
+              <div className="space-y-3 rounded-2xl border border-[#E5DED4] bg-[#FAF8F5] p-3.5">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#3D332D]">
+                    Status Ketersediaan Stok
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, is_sold_out: false })}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        !form.is_sold_out
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-800 shadow-xs"
+                          : "border-[#E5DED4] bg-white text-[#5C4E46] hover:bg-emerald-50/40"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Masih Ada (Tersedia)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, is_sold_out: true })}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        form.is_sold_out
+                          ? "border-red-500 bg-red-50 text-red-700 shadow-xs"
+                          : "border-[#E5DED4] bg-white text-[#5C4E46] hover:bg-red-50/40"
+                      }`}
+                    >
+                      <PackageX className="h-3.5 w-3.5" />
+                      Sold Out (Habis)
+                    </button>
+                  </div>
+                </div>
+
+                <label className="flex items-start gap-2 border-t border-[#E5DED4] pt-2.5 text-xs font-semibold text-[#1F1A17]">
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(e) =>
+                      setForm({ ...form, is_active: e.target.checked })
+                    }
+                    className="mt-0.5 h-4 w-4 accent-[#7B1E26]"
+                  />
+                  <span>
+                    Tampilkan di Halaman Customer
+                    <span className="block text-[11px] font-normal text-[#6B5F58]">
+                      Jika dicentang &amp; Sold Out, menu tetap tampil dengan label SOLD OUT. Jika tidak dicentang, menu disembunyikan total.
+                    </span>
+                  </span>
+                </label>
+              </div>
 
               <div className="flex justify-end gap-2.5 border-t border-[#E5DED4] pt-4">
                 <button

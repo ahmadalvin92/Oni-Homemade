@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth-server";
+import {
+  encodeMenuDescription,
+  normalizeMenuRow,
+  parseMenuDescription,
+} from "@/lib/menu-availability";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -18,6 +23,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Payload tidak valid." }, { status: 400 });
   }
+
+  const hasDescriptionUpdate = typeof body.description === "string";
+  const hasSoldOutUpdate = typeof body.is_sold_out === "boolean";
 
   const updates: Record<string, unknown> = {};
   if (typeof body.name === "string") {
@@ -45,9 +53,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
   if (typeof body.variant === "string") {
     updates.variant = body.variant.trim();
-  }
-  if (typeof body.description === "string") {
-    updates.description = body.description.trim();
   }
   if (typeof body.image_url === "string") {
     const img = body.image_url.trim();
@@ -77,6 +82,36 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     updates.is_active = body.is_active;
   }
 
+  const supabase = getSupabaseAdmin();
+
+  if (hasDescriptionUpdate || hasSoldOutUpdate) {
+    let existingParsed = { description: "", is_sold_out: false };
+    if (!hasDescriptionUpdate || !hasSoldOutUpdate) {
+      const { data: existing, error: fetchError } = await supabase
+        .from("menus")
+        .select("description")
+        .eq("id", menuId)
+        .single();
+
+      if (fetchError || !existing) {
+        return NextResponse.json(
+          { error: "Menu tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+      existingParsed = parseMenuDescription(existing.description);
+    }
+
+    const nextDesc = hasDescriptionUpdate
+      ? (body.description as string).trim()
+      : existingParsed.description;
+    const nextSoldOut = hasSoldOutUpdate
+      ? (body.is_sold_out as boolean)
+      : existingParsed.is_sold_out;
+
+    updates.description = encodeMenuDescription(nextDesc, nextSoldOut);
+  }
+
   if (Object.keys(updates).length === 0) {
     return NextResponse.json(
       { error: "Tidak ada data yang diubah." },
@@ -84,7 +119,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     );
   }
 
-  const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("menus")
     .update(updates)
@@ -100,7 +134,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 
   return NextResponse.json({
-    menu: { ...data, price: Number(data.price) || 0 },
+    menu: normalizeMenuRow(data),
   });
 }
 

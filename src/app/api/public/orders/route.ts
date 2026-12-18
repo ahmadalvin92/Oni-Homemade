@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { generateInvoiceNumber, getJakartaTodayIso } from "@/lib/format";
+import { normalizeMenuRow } from "@/lib/menu-availability";
 import { parseRecipients, serializeRecipients } from "@/lib/recipients";
 import { getSupabaseAdmin, isDatabaseReady } from "@/lib/supabase";
 import { extractDeliveryAreaFromAddress } from "@/lib/wa-parser";
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
 
     const menuMap = new Map<number, MenuItem>();
     for (const m of (activeMenusData ?? []) as MenuItem[]) {
-      menuMap.set(Number(m.id), { ...m, price: Number(m.price) || 0 });
+      menuMap.set(Number(m.id), normalizeMenuRow(m));
     }
 
     const normalizedItems: Array<{
@@ -122,6 +123,12 @@ export async function POST(request: NextRequest) {
       if (!menu) {
         return NextResponse.json(
           { error: "Salah satu menu yang dipilih sudah tidak tersedia." },
+          { status: 400 }
+        );
+      }
+      if (menu.is_sold_out) {
+        return NextResponse.json(
+          { error: `Maaf, menu "${menu.name}" sedang Sold Out.` },
           { status: 400 }
         );
       }

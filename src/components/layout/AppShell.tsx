@@ -67,7 +67,7 @@ export function AppShell({
       },
       {
         href: "/admin/menus",
-        label: "Master Menu",
+        label: "Menu, Harga & Stok",
         icon: UtensilsCrossed,
         match: (p: string) => p.startsWith("/admin/menus"),
         visible: !isStaff,

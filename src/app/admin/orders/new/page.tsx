@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-server";
+import { normalizeMenuRow } from "@/lib/menu-availability";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { OrderForm } from "@/components/orders/OrderForm";
 import type { MenuItem } from "@/types/database";
@@ -19,10 +20,7 @@ export default async function AdminNewOrderPage() {
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
 
-  const menus = ((data ?? []) as MenuItem[]).map((m) => ({
-    ...m,
-    price: Number(m.price) || 0,
-  }));
+  const menus = ((data ?? []) as MenuItem[]).map((m) => normalizeMenuRow(m));
 
   return <OrderForm menus={menus} />;
 }

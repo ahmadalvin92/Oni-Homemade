@@ -3,6 +3,11 @@ import test from "node:test";
 import bcrypt from "bcryptjs";
 import { signSessionToken, verifySessionToken } from "./auth.ts";
 import { formatInvoiceRupiah } from "./format.ts";
+import {
+  encodeMenuDescription,
+  normalizeMenuRow,
+  parseMenuDescription,
+} from "./menu-availability.ts";
 import { parseRecipients, serializeRecipients } from "./recipients.ts";
 import { parseIndonesianDate, parseWhatsAppOrder } from "./wa-parser.ts";
 import type { MenuItem } from "../types/database.ts";
@@ -268,4 +273,35 @@ Alamat Pengiriman: Pondok Indah`,
   assert.equal(parsed.matchedItems[1].menu_id, 9);
   assert.equal(parsed.matchedItems[1].quantity, 2);
   assert.equal(parsed.matchedItems[1].unit_price, 10000);
+});
+
+test("parseMenuDescription, encodeMenuDescription, and normalizeMenuRow preserve descriptions and Sold Out state", () => {
+  assert.deepEqual(parseMenuDescription("Lapis legit spesial"), {
+    description: "Lapis legit spesial",
+    is_sold_out: false,
+  });
+  assert.deepEqual(parseMenuDescription("[SOLD_OUT]"), {
+    description: "",
+    is_sold_out: true,
+  });
+  assert.deepEqual(parseMenuDescription("[SOLD_OUT]   Lapis legit spesial"), {
+    description: "Lapis legit spesial",
+    is_sold_out: true,
+  });
+
+  const encoded = encodeMenuDescription("Kue klasik", true);
+  assert.equal(encoded, "[SOLD_OUT] Kue klasik");
+  assert.equal(encodeMenuDescription(encoded, true), "[SOLD_OUT] Kue klasik");
+  assert.equal(encodeMenuDescription(encoded, false), "Kue klasik");
+  assert.equal(encodeMenuDescription("", true), "[SOLD_OUT]");
+  assert.equal(encodeMenuDescription("[SOLD_OUT]", false), "");
+
+  const normalized = normalizeMenuRow({
+    id: 10,
+    price: "125000",
+    description: "[SOLD_OUT] Deskripsi singkat",
+  });
+  assert.equal(normalized.price, 125000);
+  assert.equal(normalized.is_sold_out, true);
+  assert.equal(normalized.description, "Deskripsi singkat");
 });

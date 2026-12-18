@@ -1,4 +1,5 @@
 import React from "react";
+import { normalizeMenuRow } from "@/lib/menu-availability";
 import { getSupabaseAdmin, isDatabaseReady } from "@/lib/supabase";
 import { CustomerStorefront } from "@/components/storefront/CustomerStorefront";
 import type { MenuItem } from "@/types/database";
@@ -18,10 +19,7 @@ export default async function HomePage() {
         .order("sort_order", { ascending: true })
         .order("name", { ascending: true });
 
-      menus = ((data ?? []) as MenuItem[]).map((m) => ({
-        ...m,
-        price: Number(m.price) || 0,
-      }));
+      menus = ((data ?? []) as MenuItem[]).map((m) => normalizeMenuRow(m));
     } catch {
       menus = [];
     }

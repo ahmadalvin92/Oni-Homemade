@@ -807,6 +807,7 @@ export function OrderForm({
                         {activeMenus.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.name} ({formatRupiah(m.price)})
+                            {m.is_sold_out ? " — [SOLD OUT]" : ""}
                           </option>
                         ))}
                       </select>

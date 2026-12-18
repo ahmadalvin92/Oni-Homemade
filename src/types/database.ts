@@ -25,6 +25,7 @@ export interface MenuItem {
   description: string;
   image_url?: string;
   is_active: boolean;
+  is_sold_out?: boolean;
   sort_order: number;
   created_at: string;
   updated_at?: string;

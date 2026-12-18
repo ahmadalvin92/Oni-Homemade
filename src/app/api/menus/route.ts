@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth-server";
+import {
+  encodeMenuDescription,
+  normalizeMenuRow,
+} from "@/lib/menu-availability";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export async function GET(request: NextRequest) {
@@ -29,10 +33,7 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json({
-    menus: (data ?? []).map((m) => ({
-      ...m,
-      price: Number(m.price) || 0,
-    })),
+    menus: (data ?? []).map((m) => normalizeMenuRow(m)),
   });
 }
 
@@ -58,6 +59,7 @@ export async function POST(request: NextRequest) {
   const price = Math.round(Number(body?.price ?? -1));
   const sortOrder = Math.round(Number(body?.sort_order ?? 100));
   const isActive = body?.is_active !== false;
+  const isSoldOut = body?.is_sold_out === true;
 
   if (!name) {
     return NextResponse.json(
@@ -87,7 +89,7 @@ export async function POST(request: NextRequest) {
       category,
       variant,
       price,
-      description,
+      description: encodeMenuDescription(description, isSoldOut),
       image_url: imageUrl,
       is_active: isActive,
       sort_order: Number.isFinite(sortOrder) ? sortOrder : 100,
@@ -103,7 +105,7 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json(
-    { menu: { ...data, price: Number(data.price) || 0 } },
+    { menu: normalizeMenuRow(data) },
     { status: 201 }
   );
 }

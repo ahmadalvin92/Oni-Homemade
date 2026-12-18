@@ -18,6 +18,7 @@ import {
   Search,
   Trash2,
   Truck,
+  UtensilsCrossed,
   Wallet,
 } from "lucide-react";
 import {
@@ -280,6 +281,14 @@ export function OrdersDashboard({ user }: { user: SafeUser }) {
                 <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
                 Export Excel (.xlsx)
               </button>
+
+              <Link
+                href="/admin/menus"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#E5DED4] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#1F1A17] shadow-xs transition hover:border-[#7B1E26]/35 hover:bg-[#F5EFE4]"
+              >
+                <UtensilsCrossed className="h-4 w-4 text-[#7B1E26]" />
+                Atur Menu & Stok
+              </Link>
 
               <Link
                 href="/admin/orders/new"

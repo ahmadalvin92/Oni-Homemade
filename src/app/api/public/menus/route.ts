@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { normalizeMenuRow } from "@/lib/menu-availability";
 import { getSupabaseAdmin, isDatabaseReady } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +28,7 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      menus: (data ?? []).map((m) => ({
-        ...m,
-        price: Number(m.price) || 0,
-      })),
+      menus: (data ?? []).map((m) => normalizeMenuRow(m)),
     });
   } catch {
     return NextResponse.json(
